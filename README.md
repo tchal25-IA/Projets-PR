@@ -109,7 +109,7 @@ Selon les réglages de votre espace Slack, l'installation de l'app peut demander
 Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` (pièces jointes).
 
 - Activez les **sauvegardes du volume** dans Railway (**Volume → Backups**), avec une fréquence quotidienne.
-- L'export CSV (onglet **Brief & export**) donne en plus une copie lisible dans Excel.
+- L'onglet **Brief & export** télécharge la synthèse du pôle (.txt) et le tableau Excel (.csv) à la date choisie. La date classe les échéances à partir de l'état enregistré maintenant.
 
 ---
 
@@ -117,7 +117,7 @@ Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` 
 
 Depuis la vue globale, un clic sur un projet ouvre son tableau de bord.
 
-- **Modifier** ouvre la fiche : titre, description, responsable, membres, délai, couleur, étapes, réunions et pièces jointes. **Personnaliser** réordonne les blocs, en masque, change la couleur, et permet d’ajouter une note ou une liste de suivi. **Supprimer** retire le projet (administrateur), après confirmation.
+- **Modifier** ouvre la fiche : titre, description, responsable, membres, délai, couleur, étapes, réunions et pièces jointes. **Aperçu** ouvre une image, un PDF ou un texte ; les autres formats se téléchargent. **Personnaliser** réordonne les blocs, en masque, change la couleur, et permet d’ajouter une note ou une liste de suivi. **Supprimer** retire le projet (administrateur), après confirmation. **Synthèse** télécharge la fiche du projet à la date choisie dans l’onglet Brief & export.
 - Ces trois actions sont aussi sur chaque carte de la vue globale.
 
 ### Classeur démarches

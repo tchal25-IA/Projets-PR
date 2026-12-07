@@ -86,6 +86,30 @@
     return lines.join('\n');
   }
 
+  /* Synthèse d'un seul projet, classée par rapport à la date choisie. */
+  function buildProjet(p, today) {
+    const b = binderStats(p);
+    const n = nextStep(p);
+    const etapes = (p.etapes || []).slice().sort((a, c) => (a.d < c.d ? -1 : 1));
+    const lines = [
+      `Synthèse · ${p.titre} — ${fdj(today)}`,
+      `Responsable : ${p.resp || '—'} · membres : ${(p.membres || []).join(', ') || '—'}`,
+      `Statut : ${status(p, today).label} · avancement ${progress(p)} %${p.fin ? ' · délai final ' + fd(p.fin) : ''}`,
+      '',
+      p.desc || '',
+      '',
+      'Étapes',
+      etapes.length ? etapes.map(e => `• ${e.ok ? 'faite' : (days(e.d, today) < 0 ? 'en retard' : 'ouverte')} · ${e.t} · ${fd(e.d)}`).join('\n') : '• aucune',
+      '',
+      'Attendus',
+      (p.attendus || []).length ? (p.attendus || []).map(a => `• ${a.ok ? 'livré' : 'ouvert'} · ${a.t}`).join('\n') : '• aucun'
+    ];
+    if (b) lines.push('', `Classeur : ${b.termines}/${b.cas} cas terminés · CDC ${b.stages[0]} · procédures ${b.stages[1]} · code ${b.stages[2]} · tests ${b.stages[3]} · ${b.reportes || 0} mis de côté`);
+    lines.push('', `Prochaine étape : ${n ? n.t + ' (' + fd(n.d) + ')' : 'aucune'}`);
+    lines.push(`Pièces jointes : ${(p.pj || []).map(f => f.n).join(', ') || 'aucune'}`);
+    return lines.join('\n');
+  }
+
   /* Résumé par règles (sans IA) : lignes « Décision : » et « Action … ». */
   function summarize(notes) {
     const L = String(notes || '').split('\n').map(s => s.trim().replace(/\.$/, '')).filter(Boolean);
@@ -121,5 +145,5 @@
     return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, summarize, buildCSV, binderStats };
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, summarize, buildCSV, binderStats };
 });

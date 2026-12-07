@@ -419,9 +419,10 @@
     const role = (ui.me() || {}).role;
     const headActs = askDel
       ? `<button type="button" class="btn sm danger" data-d="del-projet-yes">Confirmer la suppression</button><button type="button" class="btn sm" data-d="del-projet-no">Annuler</button>`
-      : `${role === 'invite' ? '<button type="button" class="btn sm" data-d="fiche">Fiche</button>' : `<button type="button" class="btn sm" data-d="fiche">Modifier</button><button type="button" class="btn sm ${custom ? 'mar' : ''}" data-d="custom">${custom ? 'Terminer' : 'Personnaliser'}</button>`}${role === 'admin' ? '<button type="button" class="btn sm danger" data-d="del-projet">Supprimer</button>' : ''}`;
+      : `${role === 'invite' ? '<button type="button" class="btn sm" data-d="fiche">Fiche</button>' : `<button type="button" class="btn sm" data-d="fiche">Modifier</button><button type="button" class="btn sm ${custom ? 'mar' : ''}" data-d="custom">${custom ? 'Terminer' : 'Personnaliser'}</button>`}<button type="button" class="btn sm" data-act="synthese" data-id="${esc(p.id)}">Synthèse</button>${role === 'admin' ? '<button type="button" class="btn sm danger" data-d="del-projet">Supprimer</button>' : ''}`;
     host.innerHTML = `<div class="db-top"><button type="button" class="btn sm" data-d="back">← Tous les projets</button><div class="acts">${headActs}</div></div>
     <div class="ph" style="border-top:4px solid ${ui.col(p)}"><div class="kick">Tableau de bord du projet</div><input class="db-ti" id="db-ti" value="${esc(p.titre)}" aria-label="Titre du projet"><div class="meta"><span class="pill s-${st.key}">${esc(st.label)}</span><span><b>${S.progress(p)} %</b></span><span>Responsable : <b>${esc(p.resp || '—')}</b></span>${p.fin ? `<span>Délai final : <b>${esc(ui.fdl(p.fin, { day: 'numeric', month: 'long', year: 'numeric' }))}</b></span>` : ''}${view ? `<span><b>${D.stats(p.tableau.demarches).termines}/${D.stats(p.tableau.demarches).cas}</b> cas</span>` : ''}</div></div>
+    ${ui.pjHtml ? ui.pjHtml(p) : ''}
     ${banner}${cust}${tools}${blocs.map(b => `<section class="db-bloc" id="bloc-${esc(b.id)}">${blocHead(b)}${blocBody(b, p, view)}</section>`).join('')}`;
     if (pendingSel) {
       const el = document.querySelector(pendingSel);

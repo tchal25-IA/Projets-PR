@@ -29,27 +29,35 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 
 ---
 
-## 2. Ouvrir le projet dans Cursor et le tester en local
+## 2. Cloner le dépôt et se connecter en local
 
-1. Décompressez le dossier, puis dans Cursor : **File → Open Folder…** et choisissez `suivi-projets-pole-retraite`.
-2. Vérifiez la version de Node dans le terminal de Cursor (**Terminal → New Terminal**) : `node --version` doit afficher **v22.13 ou plus** (idéalement v24). Sinon, installez la version LTS depuis nodejs.org.
-3. Copiez `.env.example` en `.env` et remplissez au minimum :
-   - `SESSION_SECRET` : générez-le avec `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-   - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10 caractères minimum)
-4. Lancez `npm run dev` puis ouvrez http://localhost:3000 et connectez-vous avec le compte administrateur.
+Le code est sur GitHub : https://github.com/tchal25-IA/Projets-PR
 
-Aucun `npm install` n'est nécessaire.
+Node.js **v22.13 ou plus** est requis (`node --version`). Aucun `npm install`.
+
+```bash
+git clone https://github.com/tchal25-IA/Projets-PR.git
+cd Projets-PR
+npm run dev
+```
+
+Puis ouvrez http://localhost:3000.
+
+| | |
+|---|---|
+| E-mail | `thib@planifique.example` |
+| Mot de passe | `Planifique-2026` |
+| Rôle | Administrateur |
+
+`npm run dev` crée le fichier `.env` au premier lancement (secret de session propre à votre machine, compte ci-dessus). Ce fichier et le dossier `data/` restent sur votre ordinateur : Git les ignore. Le compte n'est créé qu'une fois, au premier démarrage de la base. Pour repartir de zéro, arrêtez le serveur et supprimez le dossier `data/`.
+
+Dans Cursor : **File → Open Folder…**, choisissez le dossier cloné, puis **Terminal → New Terminal** et `npm run dev`.
 
 ---
 
-## 3. Mettre le code sur GitHub (depuis Cursor)
+## 3. Dépôt GitHub
 
-Railway déploie depuis un dépôt GitHub.
-
-1. Dans Cursor, onglet **Source Control** (icône branches), cliquez **Initialize Repository**, puis **Commit** (message : « Version initiale »).
-2. Cliquez **Publish Branch** et choisissez **Publish to GitHub private repository** (dépôt **privé**).
-
-Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales.
+Railway déploiera plus tard depuis ce même dépôt. Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales. Chaque modification se fait par commit, puis poussée sur `main`.
 
 ---
 
@@ -61,8 +69,8 @@ Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales.
 
 | Variable | Valeur |
 |---|---|
-| `SESSION_SECRET` | 64 caractères aléatoires (commande ci-dessus) |
-| `ADMIN_EMAIL` / `ADMIN_NAME` / `ADMIN_PASSWORD` | Votre compte administrateur (utilisé au premier démarrage seulement) |
+| `SESSION_SECRET` | 64 caractères aléatoires, **différents** de votre `.env` local : `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `ADMIN_EMAIL` / `ADMIN_NAME` / `ADMIN_PASSWORD` | Votre vrai compte administrateur. Ne reprenez pas le mot de passe local : le dépôt est public, et ce mot de passe n'est lu qu'au premier démarrage. |
 | `DATA_DIR` | `/data` (déjà fixé par le Dockerfile) |
 | `SLACK_WEBHOOK_URL` | URL du webhook Slack (section 5) |
 | `BRIEF_TIME` | `07:30` |

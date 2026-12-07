@@ -1,0 +1,14 @@
+{
+  "name": "suivi-projets-pole-retraite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Suivi des projets du pôle retraite Planifique — Node.js sans dépendance, SQLite intégré, brief Slack quotidien",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --env-file=.env --disable-warning=ExperimentalWarning --watch server.js"
+  }
+}

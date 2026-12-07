@@ -1,0 +1,1297 @@
+{
+ "nodes": [
+  {
+   "id": "r-fr",
+   "name": "Résident FR",
+   "o": 0,
+   "p": ""
+  },
+  {
+   "id": "r-ch",
+   "name": "Résident CH",
+   "o": 1,
+   "p": ""
+  },
+  {
+   "id": "r-chfr",
+   "name": "Résident CH → FR",
+   "o": 2,
+   "p": ""
+  },
+  {
+   "id": "n001",
+   "name": "2P",
+   "o": 0,
+   "p": "r-fr"
+  },
+  {
+   "id": "n002",
+   "n": 1,
+   "name": "Capital décès",
+   "o": 0,
+   "p": "n001"
+  },
+  {
+   "id": "n003",
+   "n": 2,
+   "name": "Demande classique (retraite)",
+   "o": 1,
+   "p": "n001"
+  },
+  {
+   "id": "n004",
+   "n": 3,
+   "name": "Libre passage",
+   "o": 2,
+   "p": "n001"
+  },
+  {
+   "id": "n005",
+   "name": "3P",
+   "o": 1,
+   "p": "r-fr"
+  },
+  {
+   "id": "n006",
+   "n": 2,
+   "name": "Arrêt 3P",
+   "o": 0,
+   "p": "n005"
+  },
+  {
+   "id": "n007",
+   "n": 3,
+   "name": "Rachat anticipé",
+   "o": 1,
+   "p": "n005"
+  },
+  {
+   "id": "n008",
+   "n": 1,
+   "name": "Sortie à échéance",
+   "o": 2,
+   "p": "n005"
+  },
+  {
+   "id": "n009",
+   "n": 3,
+   "name": "Sortie à échéance & fin de nantissement",
+   "o": 3,
+   "p": "n005"
+  },
+  {
+   "id": "n010",
+   "name": "Affiliation ayant droit (FR)",
+   "o": 2,
+   "p": "r-fr"
+  },
+  {
+   "id": "n011",
+   "n": 2,
+   "name": "Ayant droit CMU",
+   "o": 0,
+   "p": "n010"
+  },
+  {
+   "id": "n012",
+   "n": 0,
+   "name": "Ayant droit LAMal",
+   "o": 1,
+   "p": "n010"
+  },
+  {
+   "id": "n013",
+   "n": 2,
+   "name": "Affiliation LAMal (arrivée en Suisse)",
+   "o": 1,
+   "p": "n087"
+  },
+  {
+   "id": "n014",
+   "n": 6,
+   "name": "Affiliation MSA",
+   "o": 2,
+   "p": "n015"
+  },
+  {
+   "id": "n015",
+   "name": "Affiliation SS",
+   "o": 3,
+   "p": "r-fr"
+  },
+  {
+   "id": "n016",
+   "n": 4,
+   "name": "CMU → SS",
+   "o": 0,
+   "p": "n015"
+  },
+  {
+   "id": "n018",
+   "n": 4,
+   "name": "LAMal → SS",
+   "o": 1,
+   "p": "n015"
+  },
+  {
+   "id": "n019",
+   "n": 1,
+   "name": "Ajout AA (CH)",
+   "o": 4,
+   "p": "r-ch"
+  },
+  {
+   "id": "n020",
+   "name": "Annonce de départ (CH)",
+   "o": 2,
+   "p": "r-ch"
+  },
+  {
+   "id": "n021",
+   "name": "Annonce au canton",
+   "o": 0,
+   "p": "n020"
+  },
+  {
+   "id": "n022",
+   "n": 5,
+   "name": "GE",
+   "o": 0,
+   "p": "n021"
+  },
+  {
+   "id": "n023",
+   "n": 4,
+   "name": "VD",
+   "o": 1,
+   "p": "n021"
+  },
+  {
+   "id": "n024",
+   "n": 0,
+   "name": "Annonce aux impôts",
+   "o": 1,
+   "p": "n020"
+  },
+  {
+   "id": "n025",
+   "name": "AVS & Survivants",
+   "o": 4,
+   "p": "r-fr"
+  },
+  {
+   "id": "n026",
+   "name": "Ajournement",
+   "o": 0,
+   "p": "n025"
+  },
+  {
+   "id": "n027",
+   "n": 5,
+   "name": "Travail CH uniquement",
+   "o": 0,
+   "p": "n026"
+  },
+  {
+   "id": "n028",
+   "n": 9,
+   "name": "Travail FR + CH",
+   "o": 1,
+   "p": "n026"
+  },
+  {
+   "id": "n029",
+   "n": 6,
+   "name": "Travail CH + Autre pays Hors FR",
+   "o": 2,
+   "p": "n026"
+  },
+  {
+   "id": "n030",
+   "n": 10,
+   "name": "Travail FR + CH + Autre pays",
+   "o": 3,
+   "p": "n026"
+  },
+  {
+   "id": "n031",
+   "name": "Anticipation (préretraite)",
+   "o": 1,
+   "p": "n025"
+  },
+  {
+   "id": "n032",
+   "n": 7,
+   "name": "Travail CH uniquement",
+   "o": 0,
+   "p": "n031"
+  },
+  {
+   "id": "n033",
+   "n": 11,
+   "name": "Travail FR + CH",
+   "o": 1,
+   "p": "n031"
+  },
+  {
+   "id": "n034",
+   "n": 7,
+   "name": "Travail CH + Autre pays Hors FR",
+   "o": 2,
+   "p": "n031"
+  },
+  {
+   "id": "n035",
+   "n": 12,
+   "name": "Travail FR + CH + Autre pays",
+   "o": 3,
+   "p": "n031"
+  },
+  {
+   "id": "n036",
+   "name": "Demande classique (retraite)",
+   "o": 2,
+   "p": "n025"
+  },
+  {
+   "id": "n037",
+   "n": 5,
+   "name": "Travail CH uniquement",
+   "o": 0,
+   "p": "n036"
+  },
+  {
+   "id": "n038",
+   "n": 10,
+   "name": "Travail FR + CH",
+   "o": 1,
+   "p": "n036"
+  },
+  {
+   "id": "n039",
+   "n": 6,
+   "name": "Travail CH + Autre pays Hors FR",
+   "o": 2,
+   "p": "n036"
+  },
+  {
+   "id": "n040",
+   "n": 11,
+   "name": "Travail FR + CH + Autre pays",
+   "o": 3,
+   "p": "n036"
+  },
+  {
+   "id": "n041",
+   "name": "Demande urgente (retraite)",
+   "o": 3,
+   "p": "n025"
+  },
+  {
+   "id": "n042",
+   "n": 10,
+   "name": "Travail CH + FR",
+   "o": 0,
+   "p": "n041"
+  },
+  {
+   "id": "n043",
+   "n": 11,
+   "name": "Travail CH + FR + Autre pays",
+   "o": 1,
+   "p": "n041"
+  },
+  {
+   "id": "n044",
+   "n": 6,
+   "name": "Révocation de l'ajournement",
+   "o": 4,
+   "p": "n026"
+  },
+  {
+   "id": "n045",
+   "name": "Survivants",
+   "o": 4,
+   "p": "n025"
+  },
+  {
+   "id": "n046",
+   "n": 1,
+   "name": "Travail CH uniquement",
+   "o": 0,
+   "p": "n045"
+  },
+  {
+   "id": "n047",
+   "n": 3,
+   "name": "Travail FR + CH",
+   "o": 1,
+   "p": "n045"
+  },
+  {
+   "id": "n048",
+   "n": 1,
+   "name": "Changement d'assureur LAMal",
+   "o": 3,
+   "p": "r-ch"
+  },
+  {
+   "id": "n049",
+   "n": 3,
+   "name": "Déclaration d'impôts FR",
+   "o": 5,
+   "p": "r-fr"
+  },
+  {
+   "id": "n050",
+   "name": "Droit d'option",
+   "o": 6,
+   "p": "r-fr"
+  },
+  {
+   "id": "n051",
+   "name": "Pensionné",
+   "o": 0,
+   "p": "n050"
+  },
+  {
+   "id": "n052",
+   "n": 1,
+   "name": "Cartographie du droit d'option (image)",
+   "o": 0,
+   "p": "n051"
+  },
+  {
+   "id": "n053",
+   "name": "DO CMU",
+   "o": 1,
+   "p": "n051"
+  },
+  {
+   "id": "n054",
+   "n": 9,
+   "name": "CMU → CMU",
+   "o": 0,
+   "p": "n053"
+  },
+  {
+   "id": "n055",
+   "n": 12,
+   "name": "LAMal → CMU",
+   "o": 1,
+   "p": "n053"
+  },
+  {
+   "id": "n056",
+   "n": 9,
+   "name": "PUMa → CMU",
+   "o": 2,
+   "p": "n053"
+  },
+  {
+   "id": "n057",
+   "n": 9,
+   "name": "SS → CMU",
+   "o": 3,
+   "p": "n053"
+  },
+  {
+   "id": "n058",
+   "name": "DO LAMal",
+   "o": 2,
+   "p": "n051"
+  },
+  {
+   "id": "n059",
+   "n": 15,
+   "name": "CMU → LAMal",
+   "o": 0,
+   "p": "n058"
+  },
+  {
+   "id": "n060",
+   "n": 14,
+   "name": "LAMal → LAMal",
+   "o": 1,
+   "p": "n058"
+  },
+  {
+   "id": "n061",
+   "n": 14,
+   "name": "PUMa → LAMal",
+   "o": 2,
+   "p": "n058"
+  },
+  {
+   "id": "n062",
+   "n": 14,
+   "name": "SS → LAMal",
+   "o": 3,
+   "p": "n058"
+  },
+  {
+   "id": "n063",
+   "n": 0,
+   "name": "Travailleur",
+   "o": 1,
+   "p": "n050"
+  },
+  {
+   "id": "n064",
+   "name": "Internationaux & ONG",
+   "o": 7,
+   "p": "r-fr"
+  },
+  {
+   "id": "n065",
+   "n": 2,
+   "name": "Maintien de l'assurance",
+   "o": 0,
+   "p": "n064"
+  },
+  {
+   "id": "n066",
+   "n": 2,
+   "name": "Résiliation assurance internationale",
+   "o": 1,
+   "p": "n064"
+  },
+  {
+   "id": "n067",
+   "n": 6,
+   "name": "Introduction-Fin-Notes",
+   "o": 0,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "n068",
+   "name": "Remboursement IS",
+   "o": 8,
+   "p": "r-fr"
+  },
+  {
+   "id": "n069",
+   "name": "Bâle-Ville",
+   "o": 0,
+   "p": "n068"
+  },
+  {
+   "id": "n070",
+   "n": 6,
+   "name": "3P",
+   "o": 0,
+   "p": "n069"
+  },
+  {
+   "id": "n071",
+   "n": 6,
+   "name": "LPP",
+   "o": 1,
+   "p": "n069"
+  },
+  {
+   "id": "n072",
+   "name": "Tous cantons sauf Bâle-Ville",
+   "o": 1,
+   "p": "n068"
+  },
+  {
+   "id": "n073",
+   "n": 6,
+   "name": "3P",
+   "o": 0,
+   "p": "n072"
+  },
+  {
+   "id": "n074",
+   "n": 6,
+   "name": "LPP",
+   "o": 1,
+   "p": "n072"
+  },
+  {
+   "id": "n075",
+   "n": 1,
+   "name": "Rente-Pont",
+   "o": 3,
+   "p": "n001"
+  },
+  {
+   "id": "n076",
+   "n": 1,
+   "name": "Résiliation LAMal",
+   "o": 3,
+   "p": "n015"
+  },
+  {
+   "id": "n077",
+   "name": "Retraite FR & Réversion",
+   "o": 9,
+   "p": "r-fr"
+  },
+  {
+   "id": "n079",
+   "name": "Régime général de la Sécurité sociale & agricole",
+   "o": 0,
+   "p": "n077"
+  },
+  {
+   "id": "n080",
+   "n": 0,
+   "name": "Carrière longue - Départ anticipé",
+   "o": 0,
+   "p": "n079"
+  },
+  {
+   "id": "n081",
+   "n": 1,
+   "name": "Décote",
+   "o": 1,
+   "p": "n079"
+  },
+  {
+   "id": "n082",
+   "n": 1,
+   "name": "Taux plein 67A",
+   "o": 2,
+   "p": "n079"
+  },
+  {
+   "id": "n083",
+   "n": 17,
+   "name": "Taux plein AV 67A",
+   "o": 3,
+   "p": "n079"
+  },
+  {
+   "id": "n084",
+   "n": 7,
+   "name": "Retraite France (complémentaire)",
+   "o": 4,
+   "p": "n079"
+  },
+  {
+   "id": "n085",
+   "n": 2,
+   "name": "Réversion",
+   "o": 1,
+   "p": "n077"
+  },
+  {
+   "id": "n086",
+   "n": 2,
+   "name": "Retraite FR+CH (simultanée)",
+   "o": 2,
+   "p": "n077"
+  },
+  {
+   "id": "n087",
+   "name": "Droit d'option",
+   "o": 0,
+   "p": "r-ch"
+  },
+  {
+   "id": "n088",
+   "name": "Pensionné",
+   "o": 0,
+   "p": "n087"
+  },
+  {
+   "id": "n089",
+   "name": "Déménagement & Retraite (simultané)",
+   "o": 0,
+   "p": "n088"
+  },
+  {
+   "id": "n090",
+   "n": 10,
+   "name": "DO CMU",
+   "o": 0,
+   "p": "n089"
+  },
+  {
+   "id": "n091",
+   "name": "DO LAMal",
+   "o": 1,
+   "p": "n089"
+  },
+  {
+   "id": "n092",
+   "name": "LAMAL-LAMAL (Changement)",
+   "o": 0,
+   "p": "n091"
+  },
+  {
+   "id": "n093",
+   "n": 14,
+   "name": "Janvier & Juillet",
+   "o": 0,
+   "p": "n092"
+  },
+  {
+   "id": "n094",
+   "n": 13,
+   "name": "Toutes dates",
+   "o": 1,
+   "p": "n092"
+  },
+  {
+   "id": "n095",
+   "n": 10,
+   "name": "LAMAL-LAMAL (Même assureur)",
+   "o": 1,
+   "p": "n091"
+  },
+  {
+   "id": "n096",
+   "name": "Déménagement puis Retraite",
+   "o": 1,
+   "p": "n088"
+  },
+  {
+   "id": "n097",
+   "name": "1er DO",
+   "o": 0,
+   "p": "n096"
+  },
+  {
+   "id": "n098",
+   "n": 3,
+   "name": "DO CMU",
+   "o": 0,
+   "p": "n097"
+  },
+  {
+   "id": "n099",
+   "n": 8,
+   "name": "DO LAMal",
+   "o": 1,
+   "p": "n097"
+  },
+  {
+   "id": "n100",
+   "n": 0,
+   "name": "Retraite puis Déménagement",
+   "o": 2,
+   "p": "n088"
+  },
+  {
+   "id": "n101",
+   "n": 1,
+   "name": "Déclaration d'impôts FR",
+   "o": 1,
+   "p": "r-ch"
+  },
+  {
+   "id": "xmwnlioqx8m1",
+   "name": "Indépendant CMU - > SS",
+   "o": 0,
+   "p": "n016"
+  },
+  {
+   "id": "xmwnqvg2yzcy",
+   "name": "Retraite France (complémentaire)",
+   "o": 10,
+   "p": "r-fr"
+  },
+  {
+   "id": "xmwnqwatwzop",
+   "name": "AA",
+   "o": 0,
+   "p": "xmwnqvg2yzcy"
+  },
+  {
+   "id": "xmwnqwtuqp09",
+   "name": "Ircantec",
+   "o": 1,
+   "p": "xmwnqvg2yzcy"
+  },
+  {
+   "id": "xmwnt6o6m82b",
+   "name": "Decla fr",
+   "o": 0,
+   "p": "n049"
+  },
+  {
+   "id": "xmwnt73u6v39",
+   "name": "décla csg",
+   "o": 1,
+   "p": "n049"
+  },
+  {
+   "id": "xmwnuim725df",
+   "name": "Autres thèmes",
+   "o": 11,
+   "p": "r-fr"
+  },
+  {
+   "id": "xmwt0wsedyzy",
+   "name": "Sommaire",
+   "o": 1,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt0wx7xb6f",
+   "name": "Aperçu modifiable",
+   "o": 2,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt0xlahpon",
+   "name": "Idée Tolga : Mode d'affichage production",
+   "o": 3,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt0yc1kmgd",
+   "name": "Réorganiser les pages",
+   "o": 4,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt10igrmyg",
+   "name": "Insérer des pages (justificatifs ou autres)",
+   "o": 5,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt2f4ge6rx",
+   "name": "EC - Docs",
+   "o": 6,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmwt8a3fdcth",
+   "name": "Régimes des professions indépendantes & libérales - CNAVPL et RCI",
+   "o": 3,
+   "p": "n077"
+  },
+  {
+   "id": "xmwt8atwam65",
+   "name": "Régimes spéciaux - CNRACL & SRE",
+   "o": 4,
+   "p": "n077"
+  },
+  {
+   "id": "xmx3bcv0p6aw",
+   "name": "Evolution des process lié au nouvel outil - rôle des filles et de Sass / et vérif.",
+   "o": 7,
+   "p": "xmwnuim725df"
+  },
+  {
+   "id": "xmx4m4tekvto",
+   "name": "RAFP",
+   "o": 2,
+   "p": "xmwnqvg2yzcy"
+  },
+  {
+   "id": "xmx4m4wybzqh",
+   "name": "CNAVPL",
+   "o": 3,
+   "p": "xmwnqvg2yzcy"
+  }
+ ],
+ "cards": {
+  "n003": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n004": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n006": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n007": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n008": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n009": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n028": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n033": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n037": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n038": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n039": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n040": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n044": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n049": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n052": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n054": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n055": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n062": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n067": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n070": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n071": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n073": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n074": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n075": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n076": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n081": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n082": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n083": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n084": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwnqwatwzop": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwnqwtuqp09": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwnt6o6m82b": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwnt73u6v39": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwt0wsedyzy": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwt0wx7xb6f": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwt0xlahpon": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwt0yc1kmgd": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "xmwt10igrmyg": {
+   "st": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "n014": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n016": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n018": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n027": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n029": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n030": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n032": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n034": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n035": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n042": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n043": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n056": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n057": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n059": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n060": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n080": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "xmwt8a3fdcth": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "xmwt8atwam65": {
+   "st": [
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "n011": {
+   "st": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "adj": [
+    {
+     "k": "dp",
+     "t": "sommaire",
+     "d": 0
+    },
+    {
+     "k": "q",
+     "t": "procédures",
+     "d": 0
+    }
+   ],
+   "note": "Ayants droits -> procédures à compléter"
+  },
+  "n012": {
+   "st": [
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  "n061": {
+   "st": [
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  "xmx4m4tekvto": {
+   "st": [
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  "xmx4m4wybzqh": {
+   "st": [
+    1,
+    1,
+    0,
+    0
+   ]
+  }
+ }
+}

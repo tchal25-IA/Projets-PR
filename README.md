@@ -1,1 +1,144 @@
-# Projets-PR
+# Suivi des projets · Pôle retraite (Planifique)
+
+Outil interne de suivi des projets du pôle retraite (PR), à la charte Planifique.
+La page d’accueil est le tableau de bord du pôle : feuille de route, calendrier, fiches projet (attendus, étapes et délais, comptes rendus de réunion, pièces jointes), export Excel (CSV) et **brief quotidien envoyé sur Slack à 7h30 du lundi au vendredi**.
+
+Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compléter (notes, listes de suivi). Le projet **Classeur démarches** y ajoute les versions de la reprise et l’arborescence thèmes / sous-thèmes / cas, avec les quatre étapes cahier des charges, procédures, code et tests. L’état importé est celui du **7 décembre 2026** (84 cas, dont 37 terminés).
+
+- **Aucune dépendance à installer** : Node.js seul (base SQLite intégrée à Node 22.13+).
+- **Accès fermé** : seuls les comptes créés par un administrateur peuvent se connecter.
+- **Hébergement** : Railway, avec un volume pour la base et les pièces jointes.
+
+---
+
+## 1. Contenu du dossier
+
+| Fichier | Rôle |
+|---|---|
+| `server.js` | Serveur : API, comptes, pièces jointes, envoi Slack planifié |
+| `public/index.html` | Interface (charte Planifique). Sans serveur, elle s'ouvre en **mode démonstration** |
+| `public/brief.js` | Règles partagées : statuts, brief Slack, export CSV, résumé des réunions |
+| `public/demarches.js` | Classeur démarches : thèmes, cas, versions, nettoyage des données |
+| `public/dashboard.js` | Tableau de bord personnalisable de chaque projet |
+| `public/classeur.json` | Arborescence et cases du classeur au 7 décembre 2026 |
+| `public/logo-planifique-*.png` | Logos officiels (marine et blanc) |
+| `Dockerfile`, `railway.json` | Déploiement Railway |
+| `.env.example` | Liste des variables à renseigner |
+| `.cursor/rules/projet.mdc` | Règles lues automatiquement par l'IA de Cursor |
+| `docs/CAHIER_DES_CHARGES.md` | Périmètre fonctionnel, modèle de données, évolutions prévues |
+
+---
+
+## 2. Ouvrir le projet dans Cursor et le tester en local
+
+1. Décompressez le dossier, puis dans Cursor : **File → Open Folder…** et choisissez `suivi-projets-pole-retraite`.
+2. Vérifiez la version de Node dans le terminal de Cursor (**Terminal → New Terminal**) : `node --version` doit afficher **v22.13 ou plus** (idéalement v24). Sinon, installez la version LTS depuis nodejs.org.
+3. Copiez `.env.example` en `.env` et remplissez au minimum :
+   - `SESSION_SECRET` : générez-le avec `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+   - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10 caractères minimum)
+4. Lancez `npm run dev` puis ouvrez http://localhost:3000 et connectez-vous avec le compte administrateur.
+
+Aucun `npm install` n'est nécessaire.
+
+---
+
+## 3. Mettre le code sur GitHub (depuis Cursor)
+
+Railway déploie depuis un dépôt GitHub.
+
+1. Dans Cursor, onglet **Source Control** (icône branches), cliquez **Initialize Repository**, puis **Commit** (message : « Version initiale »).
+2. Cliquez **Publish Branch** et choisissez **Publish to GitHub private repository** (dépôt **privé**).
+
+Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales.
+
+---
+
+## 4. Déployer sur Railway
+
+1. Sur railway.com : **New Project → Deploy from GitHub repo**, puis sélectionnez le dépôt. Railway détecte le `Dockerfile`.
+2. **Ajoutez un volume** (indispensable, sinon les données sont perdues à chaque déploiement) : dans le service, **Settings → Volumes → Add Volume**, chemin de montage **`/data`**.
+3. **Variables** (onglet *Variables*) :
+
+| Variable | Valeur |
+|---|---|
+| `SESSION_SECRET` | 64 caractères aléatoires (commande ci-dessus) |
+| `ADMIN_EMAIL` / `ADMIN_NAME` / `ADMIN_PASSWORD` | Votre compte administrateur (utilisé au premier démarrage seulement) |
+| `DATA_DIR` | `/data` (déjà fixé par le Dockerfile) |
+| `SLACK_WEBHOOK_URL` | URL du webhook Slack (section 5) |
+| `BRIEF_TIME` | `07:30` |
+| `BRIEF_DAYS` | `1,2,3,4,5` |
+| `APP_URL` | L'adresse publique Railway (étape 4) |
+
+4. **Settings → Networking → Generate Domain** pour obtenir l'adresse `https://…up.railway.app`, puis renseignez-la dans `APP_URL`.
+5. Gardez **une seule instance** (`numReplicas: 1`, déjà réglé) : la base SQLite et l'envoi du brief en dépendent.
+6. Ouvrez l'adresse, connectez-vous, puis allez dans l'onglet **Équipe** pour créer les comptes :
+   - **Membre** : votre responsable, qui voit tous les projets ;
+   - **Invité** : les collègues ponctuels, qui ne voient que les projets que vous leur ouvrez dans la fiche projet.
+
+Chaque mise à jour poussée sur GitHub (Commit puis Sync dans Cursor) redéploie automatiquement l'outil.
+
+---
+
+## 5. Brief quotidien sur Slack
+
+1. Créez une app Slack sur api.slack.com/apps : **Create New App → From scratch**, nommée « Suivi Planifique », dans votre espace de travail.
+2. Activez **Incoming Webhooks**, puis cliquez **Add New Webhook to Workspace** et choisissez le canal **privé** du pôle (ex. `#pole-retraite-suivi`).
+3. Copiez l'URL obtenue (`https://hooks.slack.com/services/…`) dans la variable `SLACK_WEBHOOK_URL` de Railway.
+
+Selon les réglages de votre espace Slack, l'installation de l'app peut demander l'accord d'un administrateur Slack.
+
+**Fonctionnement de l'envoi**
+- Le brief part chaque jour ouvré à 7h30, heure de Genève. Il est envoyé une seule fois par jour, même après un redémarrage.
+- Si l'outil redémarre après 7h30, le brief du jour part au redémarrage. Lors du tout premier déploiement un jour ouvré après 7h30, un premier brief part donc immédiatement.
+- Un administrateur peut aussi l'envoyer à la main : onglet **Brief & export**, bouton « Envoyer maintenant sur Slack ».
+
+**Contenu du brief**
+- étapes en retard ;
+- étapes des 7 prochains jours ;
+- étapes terminées depuis hier ;
+- délais finaux sous 30 jours ;
+- réunions récentes ;
+- état de chaque projet en cours.
+
+---
+
+## 6. Sauvegardes
+
+Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` (pièces jointes).
+
+- Activez les **sauvegardes du volume** dans Railway (**Volume → Backups**), avec une fréquence quotidienne.
+- L'export CSV (onglet **Brief & export**) donne en plus une copie lisible dans Excel.
+
+---
+
+## 7. Tableau de bord de chaque projet
+
+Depuis la vue globale, un clic sur un projet ouvre son tableau de bord.
+
+- **Personnaliser** réordonne les blocs, en masque, et permet d’ajouter une note libre ou une liste de suivi (colonnes au choix, par exemple Fait, ou CDC / Procédures / Code / Tests).
+- La **fiche** (réunion, pièces jointes, accès des invités, archivage) reste accessible depuis le bouton « Fiche, réunions, pièces jointes ».
+
+### Classeur démarches
+
+Le projet est créé au premier démarrage. Son tableau de bord reprend la reprise des procédures :
+
+- **Synthèse** : 84 cas, cases cochées par étape (CDC 59, procédures 57, code 54, tests 37, 37 cas terminés au 7 décembre 2026).
+- **Versions** : « Reprise 1 » est l’instantané importé. « Enregistrer la version courante » en fige une nouvelle. « Consulter » est en lecture seule. « Reprendre » recopie un instantané dans la version courante.
+- **Thèmes et sous-thèmes** : Résident FR, Résident CH, Résident CH → FR, puis le détail par thème.
+- **Cas par thème** : coches CDC, Procédures, Code, Tests. « Organiser les thèmes » ajoute, renomme, réordonne ou retire un thème, un sous-thème ou un cas.
+- **Cas encore ouverts** et **ajustements ouverts** (au départ : ayant droit CMU, demande « sommaire » et question « procédures »).
+
+Les cases modifiées sont enregistrées avec le projet. Le brief Slack et l’export CSV incluent l’avancement des cas.
+
+## 8. Sécurité : ce qui est en place et ce qui reste à valider avec l'IT
+
+**En place**
+- **Mots de passe et sessions** : mots de passe chiffrés (scrypt), session par cookie signé (`HttpOnly`, `SameSite`, `Secure` en production), 10 tentatives de connexion maximum par quart d'heure.
+- **Droits** : contrôlés côté serveur. Un invité ne voit que les projets ouverts pour lui, y compris leurs pièces jointes. Seul un administrateur supprime un projet ou gère les comptes.
+- **En-têtes de sécurité** : CSP stricte, protection contre l'intégration dans une autre page, et en-tête obligatoire sur toutes les écritures (anti-CSRF).
+- **Journal** : chaque action (connexion, création, modification, fichier) est tracée et consultable via `/api/journal` (administrateur).
+
+**À faire valider**
+- **Hébergement des données** : l'hébergement sur Railway et la région du serveur (choisir une région européenne dans **Settings → Region**).
+- **Pièces jointes** : stockées sur le volume Railway, non chiffrées individuellement. Éviter d'y déposer des documents clients nominatifs tant que l'IT n'a pas validé.
+- **Connexion Microsoft 365 (SSO)** : non activée pour l'instant (choix laissé ouvert). Voir l'évolution n°1 dans `docs/CAHIER_DES_CHARGES.md` pour l'ajouter avec Cursor.

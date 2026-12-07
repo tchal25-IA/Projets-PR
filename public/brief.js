@@ -1,0 +1,124 @@
+/* Logique partagée serveur + navigateur : statuts, avancement, brief Slack, export CSV.
+   Les dates sont des chaînes "AAAA-MM-JJ" ; "today" est passé explicitement (fuseau Europe/Zurich côté serveur). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.Suivi = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  const pd = s => { const [a, b, c] = String(s).split('-').map(Number); return Date.UTC(a, b - 1, c); };
+  const days = (s, today) => Math.round((pd(s) - pd(today)) / 864e5);
+  const addDays = (today, n) => new Date(pd(today) + n * 864e5).toISOString().slice(0, 10);
+  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  const fd = s => { const d = new Date(pd(s)); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  const fdj = s => { const d = new Date(pd(s)); return JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+
+  /* Stats du classeur démarches, si le projet en porte un. */
+  function binderLib() {
+    if (typeof Demarches === 'object' && Demarches && Demarches.stats) return Demarches;
+    if (typeof require === 'function') { try { return require('./demarches.js'); } catch (e) { return null; } }
+    return null;
+  }
+  function binderStats(p) {
+    const d = p && p.tableau && p.tableau.demarches;
+    const lib = binderLib();
+    if (!d || !lib) return null;
+    const s = lib.stats(d);
+    return s && s.cas ? s : null;
+  }
+  const progress = p => {
+    const b = binderStats(p);
+    if (b) return Math.round(100 * b.termines / b.cas);
+    const e = p.etapes || [];
+    return e.length ? Math.round(100 * e.filter(x => x.ok).length / e.length) : 0;
+  };
+  const nextStep = p => (p.etapes || []).filter(e => !e.ok).sort((a, b) => (a.d < b.d ? -1 : 1))[0];
+
+  /* Statut calculé : jamais saisi à la main, pour qu'il reste juste.
+     Un classeur démarches est « en cours » tant qu'un cas n'est pas terminé, même si ses jalons datés le sont. */
+  function status(p, today) {
+    const e = p.etapes || [];
+    if (p.archive) return { label: 'Archivé', key: 'arch' };
+    if (e.some(x => !x.ok && days(x.d, today) < 0) || (p.fin && days(p.fin, today) < 0)) return { label: 'En retard', key: 'late' };
+    const b = binderStats(p);
+    const n = nextStep(p);
+    if (b) {
+      if (b.termines === b.cas && (!e.length || e.every(x => x.ok))) return { label: 'Terminé', key: 'done' };
+      if (n && days(n.d, today) <= 7) return { label: 'Échéance proche', key: 'soon' };
+      return { label: 'En cours', key: 'run' };
+    }
+    if (e.length && e.every(x => x.ok)) return { label: 'Terminé', key: 'done' };
+    if (n && days(n.d, today) <= 7) return { label: 'Échéance proche', key: 'soon' };
+    if (!e.length) return { label: 'À cadrer', key: 'todo' };
+    return { label: 'En cours', key: 'run' };
+  }
+
+  /* Brief quotidien au format Slack (mrkdwn). */
+  function buildBrief(projects, today, opts) {
+    opts = opts || {};
+    const L = projects.filter(p => !p.archive);
+    const all = L.flatMap(p => (p.etapes || []).map(e => Object.assign({}, e, { p })));
+    const late = all.filter(e => !e.ok && days(e.d, today) < 0).sort((a, b) => (a.d < b.d ? -1 : 1));
+    const due = all.filter(e => !e.ok && days(e.d, today) >= 0 && days(e.d, today) <= 7).sort((a, b) => (a.d < b.d ? -1 : 1));
+    const doneRecently = all.filter(e => e.ok && e.doneAt && days(e.doneAt, today) >= -1 && days(e.doneAt, today) <= 0);
+    const fins = L.filter(p => p.fin && days(p.fin, today) >= 0 && days(p.fin, today) <= 30).sort((a, b) => (a.fin < b.fin ? -1 : 1));
+    const meet = L.flatMap(p => (p.reunions || []).filter(r => days(r.d, today) >= -1 && days(r.d, today) <= 0).map(r => Object.assign({}, r, { p })));
+    const en = L.filter(p => ['run', 'soon', 'late', 'todo'].includes(status(p, today).key));
+    const li = (a, f) => (a.length ? a.map(f).join('\n') : '• rien à signaler');
+    const lines = [
+      `*Suivi des projets · Pôle retraite* — ${fdj(today)}`,
+      `${en.length} projet(s) en cours · ${late.length} étape(s) en retard · ${due.length} étape(s) dans les 7 jours`,
+      '',
+      ':warning: *En retard*', li(late, e => `• ${e.p.titre} : ${e.t} (prévu le ${fd(e.d)}, ${e.p.resp || '?'})`), '',
+      ':calendar: *À venir dans les 7 jours*', li(due, e => `• ${fdj(e.d)} · ${e.p.titre} : ${e.t} (${e.p.resp || '?'})`), '',
+      ':white_check_mark: *Terminé depuis hier*', li(doneRecently, e => `• ${e.p.titre} : ${e.t}`), '',
+      ':triangular_flag_on_post: *Délais finaux sous 30 jours*', li(fins, p => `• ${p.titre} : ${fd(p.fin)} (${progress(p)} %)`), '',
+      ':speech_balloon: *Réunions d\'hier et d\'aujourd\'hui*', li(meet, r => `• ${r.p.titre} : ${r.titre}${r.resume ? ' — ' + r.resume.split('\n')[0] : ''}`),
+      '', '*Projets en cours*',
+      li(en.sort((a, b) => ((a.fin || '9') < (b.fin || '9') ? -1 : 1)), p => {
+        const n = nextStep(p);
+        const b = binderStats(p);
+        const extra = b ? `, ${b.termines}/${b.cas} cas (CDC ${b.stages[0]}, procédures ${b.stages[1]}, code ${b.stages[2]}, tests ${b.stages[3]})` : '';
+        return `• ${p.titre} — ${status(p, today).label}, ${progress(p)} %${extra}, prochaine étape : ${n ? n.t + ' (' + fd(n.d) + ')' : 'aucune'}`;
+      })
+    ];
+    if (opts.url) lines.push('', `<${opts.url}|Ouvrir le suivi>`);
+    return lines.join('\n');
+  }
+
+  /* Résumé par règles (sans IA) : lignes « Décision : » et « Action … ». */
+  function summarize(notes) {
+    const L = String(notes || '').split('\n').map(s => s.trim().replace(/\.$/, '')).filter(Boolean);
+    const D = L.filter(s => /^d[ée]cision/i.test(s)).map(s => s.replace(/^d[ée]cision\s*:?\s*/i, ''));
+    const A = L.filter(s => /^action/i.test(s)).map(s => s.replace(/^actions?\s*:?\s*/i, ''));
+    const R = L.filter(s => !/^(d[ée]cision|action)/i.test(s));
+    return [R.length ? 'Contexte : ' + R.join(' ') : '', D.length ? 'Décisions : ' + D.join(' ; ') : '', A.length ? 'Actions : ' + A.join(' ; ') : ''].filter(Boolean).join('\n');
+  }
+
+  /* Export CSV (séparateur ; pour Excel FR/CH, BOM UTF-8).
+     Une ligne par étape, puis une ligne par cas si le projet est un classeur démarches. */
+  function buildCSV(projects, today) {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const yn = v => (v ? 'oui' : 'non');
+    const rows = [['Projet', 'Responsable', 'Membres', 'Statut', 'Avancement %', 'Délai final', 'Étape', 'Échéance étape', 'Étape faite', 'CDC', 'Procédures', 'Code', 'Tests']];
+    const lib = binderLib();
+    projects.forEach(p => {
+      const base = [p.titre, p.resp, (p.membres || []).join(', '), status(p, today).label, progress(p), p.fin || ''];
+      const e = (p.etapes || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1));
+      const push = (etape, echeance, fait, stages) => rows.push(base.concat([etape, echeance, fait, stages[0], stages[1], stages[2], stages[3]]));
+      if (!e.length) push('', '', '', ['', '', '', '']);
+      e.forEach(x => push(x.t, x.d, x.ok ? 'oui' : 'non', ['', '', '', '']));
+      const d = p.tableau && p.tableau.demarches;
+      if (d && lib) {
+        const ix = lib.index(d.nodes);
+        ix.leaves.forEach(n => {
+          const c = lib.card(d.cards, n.id);
+          push(lib.pathOf(ix, n.id, true), c.due || '', lib.leafStatus(c.st) === 2 ? 'oui' : 'non', c.st.map(yn));
+        });
+      }
+    });
+    return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
+  }
+
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, summarize, buildCSV, binderStats };
+});

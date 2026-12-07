@@ -101,8 +101,15 @@ function extractToken(raw) {
   return /^[A-Za-z0-9_-]{20,80}$/.test(s) ? s : '';
 }
 function userByToken(token) {
-  if (!token) return null;
-  return db.prepare('SELECT * FROM users WHERE token=?').get(token) || null;
+  const probe = String(token || '');
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(probe)) return null;
+  const want = Buffer.from(probe);
+  let found = null;
+  for (const row of db.prepare("SELECT * FROM users WHERE token IS NOT NULL AND token != ''").all()) {
+    const got = Buffer.from(String(row.token));
+    if (got.length === want.length && crypto.timingSafeEqual(got, want)) found = row;
+  }
+  return found;
 }
 function insertUser(name, role, token) {
   const id = uid();
@@ -224,7 +231,10 @@ setInterval(async () => {
 /* ---------- HTTP ---------- */
 const send = (res, code, body, headers) => {
   const isObj = body !== null && typeof body === 'object' && !Buffer.isBuffer(body);
-  res.writeHead(code, Object.assign({ 'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, headers));
+  res.writeHead(code, Object.assign({
+    'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive'
+  }, SECURITY_HEADERS, headers));
   res.end(isObj ? JSON.stringify(body) : body);
 };
 function readBody(req, limit) {
@@ -239,10 +249,41 @@ async function json(req) { const b = await readBody(req, 2 * 1024 * 1024); try {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const SECURITY_HEADERS = {
-  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'"
+  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 };
 const loginTries = new Map(); // limite simple des tentatives de connexion par IP
+const PUBLIC_ASSETS = new Set(['/logo-planifique-blanc.png', '/logo-planifique-marine.png']);
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  return (fwd.length ? fwd[fwd.length - 1] : String(req.socket.remoteAddress || '')).slice(0, 80);
+}
+function attempt(ip) {
+  const t = loginTries.get(ip) || { n: 0, at: Date.now() };
+  if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+  return t;
+}
+function noteFail(ip, t) {
+  t.n++; loginTries.set(ip, t);
+  if (loginTries.size > 2000) loginTries.delete(loginTries.keys().next().value);
+}
+function publicFile(urlPath) {
+  if (urlPath.includes('\0') || path.extname(urlPath) === '.json') return null;
+  const rel = path.normalize(urlPath).replace(/^[/\\]+/, '');
+  const f = path.normalize(path.join(PUBLIC_DIR, rel));
+  const root = PUBLIC_DIR.endsWith(path.sep) ? PUBLIC_DIR : PUBLIC_DIR + path.sep;
+  if (f !== PUBLIC_DIR && !f.startsWith(root)) return null;
+  if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return null;
+  return f;
+}
+function loginPage() {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><title>Accès — Suivi projets</title>
+<style>:root{--marine:#242956;--ink:#2B2F45;--or:#DEB147;--line:#DDE2EE;--serif:Cambria,Georgia,serif;--sans:Calibri,"Segoe UI",Arial,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,#262B58,#1D2044);font:16px/1.5 var(--sans);color:#fff;padding:24px 16px}.lbox{width:min(400px,100%);text-align:center}.lbox img{width:150px;margin-bottom:18px}.kick{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--or);font-weight:700}h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:8px 0 0}.rule{width:70px;height:2px;background:var(--or);margin:14px auto 22px}p{color:#C9D0E6}form{background:#fff;color:var(--ink);border-radius:14px;padding:22px;text-align:left;display:grid;gap:12px}label{font-size:14px;font-weight:700;color:var(--marine)}input{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{border:0;background:var(--marine);color:#fff;border-radius:10px;min-height:42px;font:inherit;font-weight:700;cursor:pointer}.err{color:#A63D32;min-height:1.2em;font-size:14px}</style></head>
+<body><div class="lbox"><img src="/logo-planifique-blanc.png" alt="Planifique"><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1><div class="rule"></div><p>Ouvrez le lien qui vous a été transmis, ou collez-le ici.</p>
+<form id="loginForm"><div><label for="llien">Lien d’accès</label><input id="llien" type="text" autocomplete="off" placeholder="https://…/acces/…" required></div><div class="err" id="lerr" role="alert"></div><button type="submit">Entrer</button></form></div>
+<script>document.getElementById('loginForm').onsubmit=async function(e){e.preventDefault();var r=await fetch('/api/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({lien:document.getElementById('llien').value})});if(!r.ok){document.getElementById('lerr').textContent='Ce lien ne fonctionne plus.';return;}location.replace('/');};</script></body></html>`;
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -251,37 +292,51 @@ const server = http.createServer(async (req, res) => {
     const access = p.match(/^\/acces\/([A-Za-z0-9_-]{20,80})\/?$/);
     const queryToken = p === '/' ? extractToken(url.searchParams.get('acces') || '') : '';
     if (access || queryToken) {
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
-      const t = loginTries.get(ip) || { n: 0, at: Date.now() };
-      if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+      const ip = clientIp(req);
+      const t = attempt(ip);
+      if (t.n >= 10) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
       const person = userByToken(access ? access[1] : queryToken);
       if (!person || !person.active) {
-        t.n++; loginTries.set(ip, t);
+        noteFail(ip, t);
         if (t.n >= 10) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
-        res.writeHead(401, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, SECURITY_HEADERS));
-        return res.end('<!doctype html><meta charset="utf-8"><title>Lien inutilisable</title><body style="font-family:Calibri,Candara,sans-serif;background:#242956;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><div style="max-width:28rem;padding:24px"><h1 style="font-family:Cambria,Georgia,serif;font-weight:400">Ce lien ne fonctionne plus</h1><p>Demandez un nouveau lien à la personne qui gère l’équipe.</p><a href="/" style="color:#DEB147">Retour à l’accueil</a></div>');
+        res.writeHead(401, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
+        return res.end('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Lien inutilisable</title><body style="font-family:Calibri,Candara,sans-serif;background:#242956;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><div style="max-width:28rem;padding:24px"><h1 style="font-family:Cambria,Georgia,serif;font-weight:400">Ce lien ne fonctionne plus</h1><p>Demandez un nouveau lien à la personne qui gère l’équipe.</p><a href="/" style="color:#DEB147">Retour à l’accueil</a></div>');
       }
       loginTries.delete(ip);
       log(person.id, 'connexion', person.name);
-      res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
       return res.end();
     }
+    if (p === '/robots.txt') return send(res, 200, 'User-agent: *\nDisallow: /\n', { 'Content-Type': 'text/plain; charset=utf-8' });
     if (!p.startsWith('/api/')) {
-      const f = path.normalize(path.join(PUBLIC_DIR, p === '/' ? 'index.html' : p));
-      if (!f.startsWith(PUBLIC_DIR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'Introuvable');
-      res.writeHead(200, Object.assign({ 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }, SECURITY_HEADERS));
+      const viewer = currentUser(req);
+      if (!viewer) {
+        if ((p === '/' || p === '/index.html') && (req.method === 'GET' || req.method === 'HEAD')) {
+          res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
+          return res.end(loginPage());
+        }
+        if (PUBLIC_ASSETS.has(p) && (req.method === 'GET' || req.method === 'HEAD')) {
+          const logo = publicFile(p);
+          if (!logo) return send(res, 404, 'Introuvable');
+          res.writeHead(200, Object.assign({ 'Content-Type': MIME[path.extname(logo)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400', 'X-Robots-Tag': 'noindex' }, SECURITY_HEADERS));
+          return fs.createReadStream(logo).pipe(res);
+        }
+        return send(res, 401, 'Connexion requise');
+      }
+      const f = p === '/' || p === '/index.html' ? path.join(PUBLIC_DIR, 'index.html') : publicFile(p);
+      if (!f) return send(res, 404, 'Introuvable');
+      res.writeHead(200, Object.assign({ 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
       return fs.createReadStream(f).pipe(res);
     }
-    if (p === '/api/health') return send(res, 200, { ok: true });
+    if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true });
 
     if (p === '/api/login' && req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
-      const t = loginTries.get(ip) || { n: 0, at: Date.now() };
-      if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+      const ip = clientIp(req);
+      const t = attempt(ip);
       if (t.n >= 10) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 15 minutes.' });
       const b = await json(req);
       const person = userByToken(extractToken(b.lien));
-      if (!person || !person.active) { t.n++; loginTries.set(ip, t); return send(res, 401, { error: 'Ce lien ne fonctionne plus.' }); }
+      if (!person || !person.active) { noteFail(ip, t); return send(res, 401, { error: 'Ce lien ne fonctionne plus.' }); }
       loginTries.delete(ip);
       log(person.id, 'connexion', person.name);
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400) });

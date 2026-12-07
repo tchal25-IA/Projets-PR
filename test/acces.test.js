@@ -39,6 +39,19 @@ function cookieOf(res) {
 (async () => {
   try {
     await waitReady();
+    const anon = await fetch(base + '/');
+    const anonHtml = await anon.text();
+    assert.equal(anon.status, 200);
+    assert.equal(anonHtml.includes('dashboard.js'), false);
+    assert.equal(anonHtml.includes('Nouveau projet'), false);
+    assert.ok(anonHtml.includes('Lien d’accès'));
+    assert.equal((await fetch(base + '/classeur.json')).status, 401);
+    assert.equal((await fetch(base + '/dashboard.js')).status, 401);
+    assert.equal((await fetch(base + '/api/projects')).status, 401);
+    assert.equal((await fetch(base + '/api/export.csv')).status, 401);
+    assert.equal((await fetch(base + '/api/files/abc')).status, 401);
+    const health = await (await fetch(base + '/api/health')).json();
+    assert.deepEqual(health, { ok: true });
     const token = (out.match(/LIEN_ADMINISTRATEUR\s+(\/acces\/[A-Za-z0-9_-]+)/) || [])[1];
     assert.ok(token, 'le journal annonce le lien administrateur');
     const bad = await fetch(base + '/acces/aaaaaaaaaaaaaaaaaaaaaa', { redirect: 'manual' });
@@ -48,6 +61,10 @@ function cookieOf(res) {
     assert.equal(open.status, 302);
     assert.equal(open.headers.get('location'), '/');
     const cookie = cookieOf(open);
+    const appHtml = await (await fetch(base + '/', { headers: { cookie } })).text();
+    assert.ok(appHtml.includes('dashboard.js'));
+    assert.equal((await fetch(base + '/dashboard.js', { headers: { cookie } })).status, 200);
+    assert.equal((await fetch(base + '/classeur.json', { headers: { cookie } })).status, 404);
     const me = await fetch(base + '/api/me', { headers: { cookie } });
     const body = await me.json();
     assert.equal(body.user.name, 'Thib');

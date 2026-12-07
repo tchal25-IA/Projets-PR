@@ -94,6 +94,40 @@ function currentUser(req) {
 }
 const secureCookie = () => (process.env.NODE_ENV === 'production' ? '; Secure' : '');
 const sessionCookie = (value, maxAge) => `suivi_session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureCookie()}`;
+const SERVICE_CODE = String(process.env.CODE_SERVICE || '').trim();
+const gateOn = SERVICE_CODE.length >= 8;
+const normCode = s => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+function sameText(a, b) {
+  return crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a)).digest(), crypto.createHash('sha256').update(String(b)).digest());
+}
+function gateMark() { return crypto.createHash('sha256').update(normCode(SERVICE_CODE)).digest('base64url').slice(0, 16); }
+function makeGate() {
+  const body = 'g.' + (Date.now() + 30 * 864e5) + '.' + gateMark();
+  return body + '.' + sign(body);
+}
+function gateOk(req) {
+  if (!gateOn) return true;
+  const parts = String(cookies(req).suivi_porte || '').split('.');
+  if (parts.length !== 4) return false;
+  const body = parts.slice(0, 3).join('.');
+  const good = sign(body);
+  const sig = Buffer.from(parts[3]);
+  const exp = Buffer.from(good);
+  if (sig.length !== exp.length || !crypto.timingSafeEqual(exp, sig)) return false;
+  if (Number(parts[1]) < Date.now()) return false;
+  return parts[0] === 'g' && sameText(parts[2], gateMark());
+}
+function codeMatches(raw) {
+  if (!gateOn) return true;
+  return sameText(normCode(raw), normCode(SERVICE_CODE));
+}
+const porteCookie = (value, maxAge) => `suivi_porte=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureCookie()}`;
+function grant(person) {
+  const list = [sessionCookie(makeSession(person), SESSION_DAYS * 86400)];
+  if (gateOn) list.push(porteCookie(makeGate(), 30 * 86400));
+  return list;
+}
+function admitted(req) { return gateOk(req) ? currentUser(req) : null; }
 function extractToken(raw) {
   const s = String(raw || '').trim();
   const m = s.match(/acces\/([A-Za-z0-9_-]{20,80})/);
@@ -254,6 +288,16 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 };
 const loginTries = new Map(); // limite simple des tentatives de connexion par IP
+let globalFails = { n: 0, at: Date.now() };
+function lockedOut() {
+  if (Date.now() - globalFails.at > 15 * 60e3) globalFails = { n: 0, at: Date.now() };
+  return globalFails.n >= 40;
+}
+function noteGlobal() {
+  if (Date.now() - globalFails.at > 15 * 60e3) globalFails = { n: 0, at: Date.now() };
+  globalFails.n++;
+}
+const failWait = () => new Promise(r => setTimeout(r, 350));
 const PUBLIC_ASSETS = new Set(['/logo-planifique-blanc.png', '/logo-planifique-marine.png']);
 function clientIp(req) {
   const fwd = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -277,12 +321,24 @@ function publicFile(urlPath) {
   if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return null;
   return f;
 }
+const PAGE_STYLE = '<style>:root{--marine:#242956;--ink:#2B2F45;--or:#DEB147;--line:#DDE2EE;--serif:Cambria,Georgia,serif;--sans:Calibri,"Segoe UI",Arial,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,#262B58,#1D2044);font:16px/1.5 var(--sans);color:#fff;padding:24px 16px}.lbox{width:min(400px,100%);text-align:center}.lbox img{width:150px;margin-bottom:18px}.kick{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--or);font-weight:700}h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:8px 0 0}.rule{width:70px;height:2px;background:var(--or);margin:14px auto 22px}p{color:#C9D0E6}form{background:#fff;color:var(--ink);border-radius:14px;padding:22px;text-align:left;display:grid;gap:12px}label{font-size:14px;font-weight:700;color:var(--marine)}input{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{border:0;background:var(--marine);color:#fff;border-radius:10px;min-height:42px;font:inherit;font-weight:700;cursor:pointer}.err{color:#A63D32;min-height:1.2em;font-size:14px}</style>';
 function loginPage() {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><title>Accès — Suivi projets</title>
-<style>:root{--marine:#242956;--ink:#2B2F45;--or:#DEB147;--line:#DDE2EE;--serif:Cambria,Georgia,serif;--sans:Calibri,"Segoe UI",Arial,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,#262B58,#1D2044);font:16px/1.5 var(--sans);color:#fff;padding:24px 16px}.lbox{width:min(400px,100%);text-align:center}.lbox img{width:150px;margin-bottom:18px}.kick{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--or);font-weight:700}h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:8px 0 0}.rule{width:70px;height:2px;background:var(--or);margin:14px auto 22px}p{color:#C9D0E6}form{background:#fff;color:var(--ink);border-radius:14px;padding:22px;text-align:left;display:grid;gap:12px}label{font-size:14px;font-weight:700;color:var(--marine)}input{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{border:0;background:var(--marine);color:#fff;border-radius:10px;min-height:42px;font:inherit;font-weight:700;cursor:pointer}.err{color:#A63D32;min-height:1.2em;font-size:14px}</style></head>
-<body><div class="lbox"><img src="/logo-planifique-blanc.png" alt="Planifique"><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1><div class="rule"></div><p>Ouvrez le lien qui vous a été transmis, ou collez-le ici.</p>
-<form id="loginForm"><div><label for="llien">Lien d’accès</label><input id="llien" type="text" autocomplete="off" placeholder="https://…/acces/…" required></div><div class="err" id="lerr" role="alert"></div><button type="submit">Entrer</button></form></div>
-<script>document.getElementById('loginForm').onsubmit=async function(e){e.preventDefault();var r=await fetch('/api/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({lien:document.getElementById('llien').value})});if(!r.ok){document.getElementById('lerr').textContent='Ce lien ne fonctionne plus.';return;}location.replace('/');};</script></body></html>`;
+  const code = gateOn ? '<div><label for="lcode">Code du service</label><input id="lcode" type="password" autocomplete="current-password" maxlength="80" required></div>' : '';
+  const hint = gateOn ? 'Il faut les deux : le lien personnel qui vous a été transmis, et le code du service. L’un sans l’autre ne suffit pas.' : 'Ouvrez le lien qui vous a été transmis, ou collez-le ici.';
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><title>Accès — Suivi projets</title>${PAGE_STYLE}</head>
+<body><div class="lbox"><img src="/logo-planifique-blanc.png" alt="Planifique"><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1><div class="rule"></div><p>${hint}</p>
+<form id="loginForm"><div><label for="llien">Lien d’accès</label><input id="llien" type="text" autocomplete="off" placeholder="https://…/acces/…" required></div>${code}<div class="err" id="lerr" role="alert"></div><button type="submit">Entrer</button></form></div>
+<script>document.getElementById('loginForm').onsubmit=async function(e){e.preventDefault();var code=document.getElementById('lcode');var r=await fetch('/api/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({lien:document.getElementById('llien').value,code:code?code.value:''})});if(!r.ok){document.getElementById('lerr').textContent='Lien ou code incorrect.';return;}location.replace('/');};</script></body></html>`;
+}
+function codePage(message) {
+  const err = message ? `<div class="err">${message}</div>` : '<div class="err"></div>';
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><title>Code du service</title>${PAGE_STYLE}</head>
+<body><div class="lbox"><img src="/logo-planifique-blanc.png" alt="Planifique"><div class="kick">Pôle retraite</div><h1>Code du service</h1><div class="rule"></div><p>Le lien personnel ne suffit pas. Saisissez aussi le code du service.</p>
+<form method="post"><div><label for="code">Code du service</label><input id="code" name="code" type="password" autocomplete="current-password" maxlength="80" required></div>${err}<button type="submit">Entrer</button></form></div></body></html>`;
+}
+function html(res, code, body) {
+  res.writeHead(code, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
+  res.end(body);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -291,25 +347,49 @@ const server = http.createServer(async (req, res) => {
   try {
     const access = p.match(/^\/acces\/([A-Za-z0-9_-]{20,80})\/?$/);
     const queryToken = p === '/' ? extractToken(url.searchParams.get('acces') || '') : '';
-    if (access || queryToken) {
+    if (queryToken && gateOn && !gateOk(req)) {
+      res.writeHead(302, { Location: '/acces/' + queryToken, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end();
+    }
+    if (access && req.method === 'POST') {
+      if (lockedOut()) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
       const ip = clientIp(req);
       const t = attempt(ip);
-      if (t.n >= 10) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
-      const person = userByToken(access ? access[1] : queryToken);
-      if (!person || !person.active) {
-        noteFail(ip, t);
-        if (t.n >= 10) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
-        res.writeHead(401, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
-        return res.end('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Lien inutilisable</title><body style="font-family:Calibri,Candara,sans-serif;background:#242956;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><div style="max-width:28rem;padding:24px"><h1 style="font-family:Cambria,Georgia,serif;font-weight:400">Ce lien ne fonctionne plus</h1><p>Demandez un nouveau lien à la personne qui gère l’équipe.</p><a href="/" style="color:#DEB147">Retour à l’accueil</a></div>');
+      if (t.n >= 8) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
+      const raw = (await readBody(req, 4000)).toString('utf8');
+      let posted = '';
+      try {
+        posted = String(req.headers['content-type'] || '').includes('json') ? (JSON.parse(raw || '{}').code || '') : (new URLSearchParams(raw).get('code') || '');
+      } catch (e) { posted = ''; }
+      const person = userByToken(access[1]);
+      const good = codeMatches(posted) || gateOk(req);
+      if (!good || !person || !person.active) {
+        noteFail(ip, t); noteGlobal(); await failWait();
+        return html(res, 401, codePage('Lien ou code incorrect.'));
       }
       loginTries.delete(ip);
       log(person.id, 'connexion', person.name);
-      res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
+      res.writeHead(302, { Location: '/', 'Set-Cookie': grant(person), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
+      return res.end();
+    }
+    if (access || queryToken) {
+      if (gateOn && !gateOk(req) && (req.method === 'GET' || req.method === 'HEAD')) return html(res, 200, codePage(''));
+      const ip = clientIp(req);
+      const t = attempt(ip);
+      if (t.n >= 8 || lockedOut()) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
+      const person = userByToken(access ? access[1] : queryToken);
+      if (!person || !person.active) {
+        noteFail(ip, t); noteGlobal(); await failWait();
+        return html(res, 401, '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Lien inutilisable</title><body style="font-family:Calibri,Candara,sans-serif;background:#242956;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><div style="max-width:28rem;padding:24px"><h1 style="font-family:Cambria,Georgia,serif;font-weight:400">Ce lien ne fonctionne plus</h1><p>Demandez un nouveau lien à la personne qui gère l’équipe.</p><a href="/" style="color:#DEB147">Retour à l’accueil</a></div>');
+      }
+      loginTries.delete(ip);
+      log(person.id, 'connexion', person.name);
+      res.writeHead(302, { Location: '/', 'Set-Cookie': grant(person), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
       return res.end();
     }
     if (p === '/robots.txt') return send(res, 200, 'User-agent: *\nDisallow: /\n', { 'Content-Type': 'text/plain; charset=utf-8' });
     if (!p.startsWith('/api/')) {
-      const viewer = currentUser(req);
+      const viewer = admitted(req);
       if (!viewer) {
         if ((p === '/' || p === '/index.html') && (req.method === 'GET' || req.method === 'HEAD')) {
           res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }, SECURITY_HEADERS));
@@ -333,18 +413,22 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/login' && req.method === 'POST') {
       const ip = clientIp(req);
       const t = attempt(ip);
-      if (t.n >= 10) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 15 minutes.' });
+      if (t.n >= 8 || lockedOut()) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 15 minutes.' });
       const b = await json(req);
       const person = userByToken(extractToken(b.lien));
-      if (!person || !person.active) { noteFail(ip, t); return send(res, 401, { error: 'Ce lien ne fonctionne plus.' }); }
+      const good = codeMatches(b.code) || gateOk(req);
+      if (!good || !person || !person.active) {
+        noteFail(ip, t); noteGlobal(); await failWait();
+        return send(res, 401, { error: 'Lien ou code incorrect.' });
+      }
       loginTries.delete(ip);
       log(person.id, 'connexion', person.name);
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400) });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': grant(person) });
     }
     if (p === '/api/logout' && req.method === 'POST')
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': [sessionCookie('', 0), porteCookie('', 0)] });
 
-    const u = currentUser(req);
+    const u = admitted(req);
     if (!u) return send(res, 401, { error: 'Non connecté' });
     // Protection CSRF : les écritures doivent venir de l'interface (en-tête personnalisé).
     if (req.method !== 'GET' && req.headers['x-suivi'] !== '1') return send(res, 403, { error: 'Requête refusée' });

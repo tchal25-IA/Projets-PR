@@ -17,7 +17,8 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     ADMIN_NAME: 'Thib',
     NODE_ENV: 'test',
     SLACK_WEBHOOK_URL: '',
-    APP_URL: ''
+    APP_URL: '',
+    CODE_SERVICE: 'TEST-CODE-1234'
   })
 });
 let out = '';
@@ -29,11 +30,24 @@ function waitReady() {
     setTimeout(() => { clearInterval(t); reject(new Error(out || 'serveur muet')); }, 8000);
   });
 }
-function cookieOf(res) {
-  const raw = res.headers.get('set-cookie') || '';
-  const m = raw.match(/suivi_session=[^;]+/);
-  assert.ok(m, 'cookie de session');
-  return m[0];
+function jar(res) {
+  const list = res.headers.getSetCookie();
+  const bits = list.map(c => c.split(';')[0]).filter(c => c.startsWith('suivi_session=') || c.startsWith('suivi_porte='));
+  assert.ok(bits.some(c => c.startsWith('suivi_session=')), 'cookie de session');
+  assert.ok(bits.some(c => c.startsWith('suivi_porte=')), 'cookie du code de service');
+  return bits.join('; ');
+}
+async function enter(pathname) {
+  const ask = await fetch(base + pathname, { redirect: 'manual' });
+  assert.equal(ask.status, 200, 'le lien seul affiche le code, il n’ouvre pas la session');
+  assert.equal(ask.headers.getSetCookie().length, 0);
+  const posted = await fetch(base + pathname, {
+    method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'code=' + encodeURIComponent('test code 1234')
+  });
+  assert.equal(posted.status, 302);
+  return jar(posted);
 }
 
 (async () => {
@@ -45,6 +59,7 @@ function cookieOf(res) {
     assert.equal(anonHtml.includes('dashboard.js'), false);
     assert.equal(anonHtml.includes('Nouveau projet'), false);
     assert.ok(anonHtml.includes('Lien d’accès'));
+    assert.ok(anonHtml.includes('Code du service'));
     assert.equal((await fetch(base + '/classeur.json')).status, 401);
     assert.equal((await fetch(base + '/dashboard.js')).status, 401);
     assert.equal((await fetch(base + '/api/projects')).status, 401);
@@ -55,12 +70,30 @@ function cookieOf(res) {
     const token = (out.match(/LIEN_ADMINISTRATEUR\s+(\/acces\/[A-Za-z0-9_-]+)/) || [])[1];
     assert.ok(token, 'le journal annonce le lien administrateur');
     const bad = await fetch(base + '/acces/aaaaaaaaaaaaaaaaaaaaaa', { redirect: 'manual' });
-    assert.equal(bad.status, 401);
+    assert.equal(bad.status, 200);
+    const badPost = await fetch(base + '/acces/aaaaaaaaaaaaaaaaaaaaaa', {
+      method: 'POST', redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'code=TEST-CODE-1234'
+    });
+    assert.equal(badPost.status, 401);
 
-    const open = await fetch(base + token, { redirect: 'manual' });
-    assert.equal(open.status, 302);
-    assert.equal(open.headers.get('location'), '/');
-    const cookie = cookieOf(open);
+    const onlyCode = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lien: 'https://exemple.test/acces/bbbbbbbbbbbbbbbbbbbb', code: 'TEST-CODE-1234' })
+    });
+    assert.equal(onlyCode.status, 401);
+    const onlyLink = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lien: 'https://exemple.test' + token, code: 'mauvais' })
+    });
+    assert.equal(onlyLink.status, 401);
+
+    const cookie = await enter(token);
+    const sessionOnly = cookie.split('; ').find(c => c.startsWith('suivi_session='));
+    assert.equal((await fetch(base + '/api/me', { headers: { cookie: sessionOnly } })).status, 401);
+    const sessionPage = await (await fetch(base + '/', { headers: { cookie: sessionOnly } })).text();
+    assert.equal(sessionPage.includes('dashboard.js'), false);
     const appHtml = await (await fetch(base + '/', { headers: { cookie } })).text();
     assert.ok(appHtml.includes('dashboard.js'));
     assert.equal((await fetch(base + '/dashboard.js', { headers: { cookie } })).status, 200);
@@ -73,7 +106,7 @@ function cookieOf(res) {
 
     const pasted = await fetch(base + '/api/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lien: 'https://exemple.test' + token })
+      body: JSON.stringify({ lien: 'https://exemple.test' + token, code: 'TEST-CODE-1234' })
     });
     assert.equal(pasted.status, 200);
 
@@ -86,8 +119,7 @@ function cookieOf(res) {
     assert.equal(created.status, 201);
     assert.ok(createdBody.user.lien.startsWith('/acces/'));
 
-    const guestOpen = await fetch(base + createdBody.user.lien, { redirect: 'manual' });
-    const guestCookie = cookieOf(guestOpen);
+    const guestCookie = await enter(createdBody.user.lien);
     const guest = await (await fetch(base + '/api/me', { headers: { cookie: guestCookie } })).json();
     assert.equal(guest.user.role, 'invite');
     const hidden = await fetch(base + '/api/users', { headers: { cookie: guestCookie } });
@@ -101,12 +133,16 @@ function cookieOf(res) {
     });
     const renewedBody = await renewed.json();
     assert.notEqual(renewedBody.user.lien, createdBody.user.lien);
-    const old = await fetch(base + createdBody.user.lien, { redirect: 'manual' });
+    const old = await fetch(base + createdBody.user.lien, {
+      method: 'POST', redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'code=TEST-CODE-1234'
+    });
     assert.equal(old.status, 401);
     const stale = await fetch(base + '/api/me', { headers: { cookie: guestCookie } });
     assert.equal(stale.status, 401);
-    const fresh = await fetch(base + renewedBody.user.lien, { redirect: 'manual' });
-    assert.equal(fresh.status, 302);
+    const fresh = await enter(renewedBody.user.lien);
+    assert.ok(fresh.includes('suivi_session='));
 
     console.log('acces.test.js : ok');
   } finally {

@@ -613,12 +613,34 @@
   }
 
   function onInput(e) {
-    if (!e.target || e.target.id !== 'db-q') return false;
-    q = e.target.value;
-    focusQ = true;
-    qPos = e.target.selectionStart || q.length;
-    UI().render();
-    return true;
+    const t = e.target;
+    if (!t) return false;
+    if (t.id === 'db-q') {
+      q = t.value;
+      focusQ = true;
+      qPos = t.selectionStart || q.length;
+      UI().render();
+      return true;
+    }
+    const ui = UI();
+    if (!ui.project()) return false;
+    const quiet = { paint: false };
+    if (t.id === 'db-ti') { ui.upd(pr => { pr.titre = t.value; }, quiet); return true; }
+    if (t.id === 'db-desc') { ui.upd(pr => { pr.desc = t.value; }, quiet); return true; }
+    if (t.id === 'db-resp') { ui.upd(pr => { pr.resp = t.value; }, quiet); return true; }
+    if (t.id === 'db-mem') { ui.upd(pr => { pr.membres = t.value.split(',').map(s => s.trim()).filter(Boolean); }, quiet); return true; }
+    if (t.id === 'db-fin') { ui.upd(pr => { pr.fin = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.texte) { ui.upd(pr => { const b = (pr.tableau.blocs || []).find(x => x.id === t.dataset.texte); if (b) b.corps = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.bt) { ui.upd(pr => { const b = (pr.tableau.blocs || []).find(x => x.id === t.dataset.bt); if (b) b.titre = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.ln) { ui.upd(pr => { const b = (pr.tableau && pr.tableau.blocs || []).find(x => x.id === t.dataset.ln); const line = b && b.lignes[+t.dataset.i]; if (line) line.t = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.col) { ui.upd(pr => { const b = (pr.tableau && pr.tableau.blocs || []).find(x => x.id === t.dataset.col); if (b && t.value.trim()) b.colonnes[+t.dataset.i] = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.note) {
+      const prj = ui.project();
+      if (prj.tableau && prj.tableau.demarches) ui.upd(pr => Dem().setNote(pr.tableau.demarches, t.dataset.note, t.value), quiet);
+      return true;
+    }
+    if (t.id === 'att-new' || t.id === 'et-new' || t.id === 'et-date' || t.id === 'adj-t') return false;
+    return false;
   }
 
   document.addEventListener('submit', e => {

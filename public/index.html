@@ -400,13 +400,27 @@ async function boot() {
     $('newP').hidden = ME.role === 'invite';
     if (ME.role === 'invite') { mine = false; $('fMe').parentElement.hidden = true; }
     await refresh();
-    setInterval(() => { if (!openId && document.visibilityState === 'visible') refresh(); }, 60000);
+    setInterval(() => { if (!openId && !dashId && document.visibilityState === 'visible') refresh(); }, 60000);
     return;
   }
   showLogin();
 }
 async function refresh() {
-  try { P = await store.list(); USERS = await store.users().catch(() => []); } catch (e) { toast(e.message); }
+  if (openId || dashId) return;
+  const gens = Object.assign({}, saveGen);
+  const revs = Object.fromEntries(P.map(p => [p.id, p.rev]));
+  const before = P;
+  let list;
+  try { list = await store.list(); USERS = await store.users().catch(() => []); }
+  catch (e) { toast(e.message); return; }
+  if (openId || dashId) return;
+  const seen = new Set(list.map(s => s.id));
+  const merged = list.map(s => {
+    const local = before.find(p => p.id === s.id);
+    if (local && (saveGen[s.id] !== gens[s.id] || (local.rev || 0) > (revs[s.id] || 0))) return local;
+    return s;
+  });
+  P = before.filter(p => !seen.has(p.id)).concat(merged);
   render();
 }
 function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('llien') && $('llien').focus) $('llien').focus(); }
@@ -581,22 +595,55 @@ async function userAction(id, body) { if (demo) return toast('Mode démonstratio
 
 /* ---------- Fiche projet ---------- */
 let saving = Promise.resolve();
+const saveGen = {};
+const saveTimer = {};
+let paintQueued = false;
 function cur() { return P.find(x => x.id === openId); }
-function updId(id, f) {
-  const p = P.find(x => x.id === id); if (!p) return;
-  f(p); render();
-  saving = saving.then(async () => {
-    try {
-      const n = await store.update(P.find(x => x.id === id));
-      const curp = P.find(x => x.id === id);
-      if (curp) Object.assign(curp, { rev: n.rev, pj: n.pj });
-    } catch (e) {
-      if (e.status === 409 && e.data.project) { const i = P.findIndex(x => x.id === id); if (i >= 0) P[i] = e.data.project; render(); }
-      toast(e.message);
-    }
-  });
+function scheduleRender() {
+  if (paintQueued) return;
+  paintQueued = true;
+  setTimeout(() => { paintQueued = false; render(); }, 0);
 }
-function upd(f) { if (openId) updId(openId, f); }
+function queueSave(id, delay) {
+  clearTimeout(saveTimer[id]);
+  saveTimer[id] = setTimeout(() => {
+    const gen = (saveGen[id] || 0) + 1;
+    saveGen[id] = gen;
+    saving = saving.catch(() => {}).then(() => persist(id, gen));
+  }, delay || 0);
+}
+async function persist(id, gen, attempt) {
+  const p = P.find(x => x.id === id);
+  if (!p || saveGen[id] !== gen) return;
+  try {
+    const n = await store.update(p);
+    const curp = P.find(x => x.id === id);
+    if (!curp) return;
+    curp.rev = n.rev;
+    if (n.pj) curp.pj = n.pj;
+  } catch (e) {
+    const curp = P.find(x => x.id === id);
+    if (e.status === 409 && e.data && e.data.project && curp && (attempt || 0) < 2) {
+      curp.rev = e.data.project.rev;
+      if (e.data.project.pj) curp.pj = e.data.project.pj;
+      return persist(id, gen, (attempt || 0) + 1);
+    }
+    if (saveGen[id] === gen) toast(e.message || 'Enregistrement impossible.');
+  }
+}
+function updId(id, f, opts) {
+  const p = P.find(x => x.id === id); if (!p) return;
+  f(p);
+  if (!opts || opts.paint !== false) scheduleRender();
+  queueSave(id, opts && opts.paint === false ? 250 : 0);
+}
+function upd(f, opts) { if (openId) updId(openId, f, opts); }
+function flushActive() {
+  const el = document.activeElement;
+  if (!el || !el.matches || !el.matches('input, textarea, select')) return;
+  if (!(el.closest && (el.closest('#app') || el.closest('#pan')))) return;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
 function panel() {
   const p = cur(); if (!p) { $('ov').classList.remove('on'); return; }
   const s = st(p), admin = ME.role === 'admin', invite = ME.role === 'invite';
@@ -648,7 +695,8 @@ function render() {
   $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.name;
   if (openId) { const sc = $('pan').scrollTop; panel(); $('pan').scrollTop = sc; }
 }
-const close = () => { openId = null; $('ov').classList.remove('on'); render(); };
+const close = () => { flushActive(); openId = null; $('ov').classList.remove('on'); render(); };
+function leaveProject() { flushActive(); view = 'vue'; dashId = null; openId = null; render(); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; render(); } });
 $('fMe').onclick = () => { mine = true; render(); };
 $('fAll').onclick = () => { mine = false; render(); };
@@ -765,9 +813,18 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('modal').innerHTML) { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   else if (openId) close();
-  else if (view === 'dash') { view = 'vue'; dashId = null; render(); }
+  else if (view === 'dash') leaveProject();
 });
 const pan = $('pan');
+pan.addEventListener('input', e => {
+  const t = e.target; if (!t) return;
+  const v = t.value;
+  if (t.id === 'ti') upd(p => { p.titre = v; }, { paint: false });
+  if (t.id === 'ds') upd(p => { p.desc = v; }, { paint: false });
+  if (t.id === 'rs') upd(p => { p.resp = v; }, { paint: false });
+  if (t.id === 'mb') upd(p => { p.membres = v.split(',').map(s => s.trim()).filter(Boolean); }, { paint: false });
+  if (t.id === 'fn') upd(p => { p.fin = v; }, { paint: false });
+});
 pan.addEventListener('change', e => {
   const t = e.target, v = t.value;
   if (t.id === 'ti') upd(p => p.titre = v.trim() || 'Sans titre');
@@ -810,9 +867,9 @@ window.SUIVI_UI = {
   today: () => TODAY,
   project: () => P.find(x => x.id === dashId),
   me: () => ME,
-  leave() { view = 'vue'; dashId = null; openId = null; render(); },
+  leave() { leaveProject(); },
   openFiche() { openId = dashId; render(); },
-  upd(f) { if (dashId) updId(dashId, f); },
+  upd(f, opts) { if (dashId) updId(dashId, f, opts); },
   render() { render(); },
   modal(html) { $('modal').innerHTML = html; },
   colors: () => COLS,

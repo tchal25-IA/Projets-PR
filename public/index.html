@@ -271,8 +271,6 @@ tr.vcur td{background:var(--bleu)}
       <div class="err" id="lerr" role="alert"></div>
       <button class="btn mar" type="submit">Entrer</button>
     </form>
-    <button class="btn ghost" type="button" id="demoGo" style="width:100%;margin-top:14px">Ouvrir sans compte</button>
-    <p class="note" style="color:#C9D0E6;margin-top:10px">Pour regarder et ajuster. Les changements restent dans ce navigateur, pas dans la base du serveur.</p>
   </div>
 </div>
 
@@ -386,23 +384,7 @@ const Api = {
 let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
 let view = 'vue', mine = true, calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
 
-async function enterDemo() {
-  demo = true; store = Demo;
-  try { const r = await fetch('classeur.json'); if (r.ok) window.CLASSEUR = await r.json(); } catch (e) {}
-  Demo.load();
-  ME = { id: 'u1', name: 'Thib', role: 'admin' };
-  calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
-  $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = false;
-  $('demoBar').textContent = window.CLASSEUR
-    ? 'Démonstration sans compte : enregistrée dans ce navigateur. Le classeur démarches reprend l’état du 7 décembre 2026 ; les autres projets sont des exemples.'
-    : 'Démonstration sans compte : données fictives, enregistrées uniquement dans ce navigateur.';
-  $('acct').textContent = ME.name + ' ▾';
-  $('tabTeam').hidden = false;
-  $('newP').hidden = false;
-  await refresh();
-}
 async function boot() {
-  if (new URLSearchParams(location.search).get('demo') === '1') return enterDemo();
   let me = null;
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
@@ -421,14 +403,13 @@ async function boot() {
     setInterval(() => { if (!openId && document.visibilityState === 'visible') refresh(); }, 60000);
     return;
   }
-  return enterDemo();
+  showLogin();
 }
 async function refresh() {
   try { P = await store.list(); USERS = await store.users().catch(() => []); } catch (e) { toast(e.message); }
   render();
 }
 function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('llien') && $('llien').focus) $('llien').focus(); }
-$('demoGo').addEventListener('click', () => enterDemo());
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent = '';
   try { await call('POST', '/api/login', { lien: $('llien').value }); $('llien').value = ''; boot(); }

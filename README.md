@@ -16,7 +16,7 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 | Fichier | Rôle |
 |---|---|
 | `server.js` | Serveur : API, comptes, pièces jointes, envoi Slack planifié |
-| `public/index.html` | Interface (charte Planifique). Sans serveur, elle s'ouvre en **mode démonstration** |
+| `public/index.html` | Interface (charte Planifique). L’entrée se fait par un lien d’accès |
 | `public/brief.js` | Règles partagées : statuts, brief Slack, texte de la synthèse, résumé des réunions |
 | `public/pdf.js` | Génération du PDF de synthèse |
 | `public/demarches.js` | Classeur démarches : thèmes, cas, versions, nettoyage des données |
@@ -30,15 +30,11 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 
 ---
 
-## 2. Regarder l’outil sans compte
+## 2. Lancer en local
 
 Le code est sur GitHub : https://github.com/tchal25-IA/Projets-PR
 
-Pour l’essai, aucun mot de passe n’est nécessaire. Après `npm run dev`, ouvrez http://localhost:3000 et cliquez **Ouvrir sans compte**, ou allez directement sur http://localhost:3000/?demo=1.
-
-La démonstration charge le classeur démarches au 7 décembre 2026 et des projets d’exemple. Ce que vous modifiez reste dans le navigateur.
-
-Le serveur local, lui, crée au premier démarrage un lien administrateur. `npm run dev` prépare le fichier `.env` (ignoré par Git) et le journal du serveur affiche `LIEN_ADMINISTRATEUR /acces/…`. Pour repartir de zéro, supprimez le dossier `data/`.
+`npm run dev` prépare le fichier `.env` (ignoré par Git). Au premier démarrage, le journal du serveur affiche le lien administrateur : `LIEN_ADMINISTRATEUR /acces/…`. Ouvrez ce lien. Pour repartir de zéro, supprimez le dossier `data/`.
 
 ```bash
 git clone https://github.com/tchal25-IA/Projets-PR.git

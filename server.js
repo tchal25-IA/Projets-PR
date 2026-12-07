@@ -1,6 +1,6 @@
 /* Suivi des projets · Pôle retraite — serveur Node.js sans dépendance externe.
    - Base SQLite intégrée à Node (node:sqlite) stockée dans DATA_DIR (volume Railway)
-   - Comptes e-mail + mot de passe (scrypt), session par cookie signé
+   - Accès par lien personnel (/acces/<jeton>), session par cookie signé
    - Pièces jointes stockées dans DATA_DIR/files
    - Brief quotidien envoyé sur Slack (webhook entrant) du lundi au vendredi à BRIEF_TIME, heure de Genève */
 'use strict';
@@ -49,57 +49,78 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, user_id TEXT, action TEXT NOT NULL, detail TEXT);
   CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 `);
+const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+if (!userCols.includes('token')) db.exec('ALTER TABLE users ADD COLUMN token TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_token ON users(token)');
 const nowIso = () => new Date().toISOString();
 const uid = () => crypto.randomBytes(9).toString('base64url');
 const log = (userId, action, detail) =>
   db.prepare('INSERT INTO journal (at,user_id,action,detail) VALUES (?,?,?,?)').run(nowIso(), userId || null, action, detail || null);
 
-/* ---------- Mots de passe et sessions ---------- */
-function hashPass(pw) {
-  const salt = crypto.randomBytes(16);
-  const h = crypto.scryptSync(pw, salt, 64);
-  return salt.toString('hex') + ':' + h.toString('hex');
+/* ---------- Liens d'accès et sessions ---------- */
+function newAccessToken() { return crypto.randomBytes(24).toString('base64url'); }
+const linkPath = token => '/acces/' + token;
+function publicLink(token) {
+  const base = String(APP_URL || '').replace(/\/$/, '');
+  return (base || '') + linkPath(token);
 }
-function checkPass(pw, stored) {
-  const [s, h] = String(stored).split(':');
-  if (!s || !h) return false;
-  const calc = crypto.scryptSync(pw, Buffer.from(s, 'hex'), 64);
-  return crypto.timingSafeEqual(calc, Buffer.from(h, 'hex'));
-}
+function stampOf(token) { return crypto.createHash('sha256').update(String(token)).digest('base64url').slice(0, 12); }
 const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('base64url');
-function makeToken(userId) {
-  const body = userId + '.' + (Date.now() + SESSION_DAYS * 864e5);
+function makeSession(user) {
+  const body = user.id + '.' + (Date.now() + SESSION_DAYS * 864e5) + '.' + stampOf(user.token);
   return body + '.' + sign(body);
 }
-function readToken(tok) {
+function readSession(tok) {
   const parts = String(tok || '').split('.');
-  if (parts.length !== 3) return null;
-  const body = parts[0] + '.' + parts[1];
+  if (parts.length !== 4) return null;
+  const body = parts.slice(0, 3).join('.');
   const good = sign(body);
-  if (good.length !== parts[2].length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(parts[2]))) return null;
+  if (good.length !== parts[3].length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(parts[3]))) return null;
   if (Number(parts[1]) < Date.now()) return null;
-  return parts[0];
+  return { id: parts[0], stamp: parts[2] };
+}
+function sameStamp(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
 function currentUser(req) {
-  const id = readToken(cookies(req).suivi_session);
-  if (!id) return null;
-  const u = db.prepare('SELECT id,email,name,role,active FROM users WHERE id=?').get(id);
-  return u && u.active ? u : null;
+  const s = readSession(cookies(req).suivi_session);
+  if (!s) return null;
+  const u = db.prepare('SELECT id,name,role,active,token FROM users WHERE id=?').get(s.id);
+  if (!u || !u.active || !u.token || !sameStamp(stampOf(u.token), s.stamp)) return null;
+  return { id: u.id, name: u.name, role: u.role, active: u.active };
 }
 const secureCookie = () => (process.env.NODE_ENV === 'production' ? '; Secure' : '');
+const sessionCookie = (value, maxAge) => `suivi_session=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureCookie()}`;
+function extractToken(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/acces\/([A-Za-z0-9_-]{20,80})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{20,80}$/.test(s) ? s : '';
+}
+function userByToken(token) {
+  if (!token) return null;
+  return db.prepare('SELECT * FROM users WHERE token=?').get(token) || null;
+}
+function insertUser(name, role, token) {
+  const id = uid();
+  db.prepare('INSERT INTO users (id,email,name,role,pass,created_at,token) VALUES (?,?,?,?,?,?,?)')
+    .run(id, 'lien-' + id + '@acces.local', name, role, 'lien', nowIso(), token);
+  return db.prepare('SELECT id,name,role,active,token FROM users WHERE id=?').get(id);
+}
 
-/* Premier administrateur créé depuis les variables d'environnement. */
+/* Premier administrateur : lien généré, ou repris de ADMIN_LINK_TOKEN au premier démarrage. */
+for (const row of db.prepare("SELECT id FROM users WHERE token IS NULL OR token=''").all()) {
+  db.prepare('UPDATE users SET token=? WHERE id=?').run(newAccessToken(), row.id);
+}
 if (!db.prepare('SELECT COUNT(*) AS n FROM users').get().n) {
-  const email = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
-  const pw = process.env.ADMIN_PASSWORD || '';
-  if (!email || pw.length < 10) {
-    console.error('Aucun compte : renseignez ADMIN_EMAIL et ADMIN_PASSWORD (10 caractères minimum) pour créer le premier administrateur.');
-    process.exit(1);
-  }
-  db.prepare('INSERT INTO users (id,email,name,role,pass,created_at) VALUES (?,?,?,?,?,?)')
-    .run(uid(), email, process.env.ADMIN_NAME || 'Administrateur', 'admin', hashPass(pw), nowIso());
-  console.log('Administrateur créé :', email);
+  const fromEnv = extractToken(process.env.ADMIN_LINK_TOKEN || '');
+  const token = fromEnv || newAccessToken();
+  const name = process.env.ADMIN_NAME || 'Administrateur';
+  insertUser(name, 'admin', token);
+  console.log('LIEN_ADMINISTRATEUR ' + publicLink(token));
 }
 
 /* Projet « Classeur démarches » au premier démarrage, à partir de l'état du 7 décembre 2026. */
@@ -227,6 +248,24 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
+    const access = p.match(/^\/acces\/([A-Za-z0-9_-]{20,80})\/?$/);
+    const queryToken = p === '/' ? extractToken(url.searchParams.get('acces') || '') : '';
+    if (access || queryToken) {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+      const t = loginTries.get(ip) || { n: 0, at: Date.now() };
+      if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+      const person = userByToken(access ? access[1] : queryToken);
+      if (!person || !person.active) {
+        t.n++; loginTries.set(ip, t);
+        if (t.n >= 10) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
+        res.writeHead(401, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, SECURITY_HEADERS));
+        return res.end('<!doctype html><meta charset="utf-8"><title>Lien inutilisable</title><body style="font-family:Calibri,Candara,sans-serif;background:#242956;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0"><div style="max-width:28rem;padding:24px"><h1 style="font-family:Cambria,Georgia,serif;font-weight:400">Ce lien ne fonctionne plus</h1><p>Demandez un nouveau lien à la personne qui gère l’équipe.</p><a href="/" style="color:#DEB147">Retour à l’accueil</a></div>');
+      }
+      loginTries.delete(ip);
+      log(person.id, 'connexion', person.name);
+      res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end();
+    }
     if (!p.startsWith('/api/')) {
       const f = path.normalize(path.join(PUBLIC_DIR, p === '/' ? 'index.html' : p));
       if (!f.startsWith(PUBLIC_DIR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'Introuvable');
@@ -241,14 +280,14 @@ const server = http.createServer(async (req, res) => {
       if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
       if (t.n >= 10) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 15 minutes.' });
       const b = await json(req);
-      const u = db.prepare('SELECT * FROM users WHERE email=?').get(String(b.email || '').toLowerCase().trim());
-      if (!u || !u.active || !checkPass(String(b.password || ''), u.pass)) { t.n++; loginTries.set(ip, t); return send(res, 401, { error: 'E-mail ou mot de passe incorrect.' }); }
+      const person = userByToken(extractToken(b.lien));
+      if (!person || !person.active) { t.n++; loginTries.set(ip, t); return send(res, 401, { error: 'Ce lien ne fonctionne plus.' }); }
       loginTries.delete(ip);
-      log(u.id, 'connexion');
-      return send(res, 200, { ok: true }, { 'Set-Cookie': `suivi_session=${makeToken(u.id)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${secureCookie()}` });
+      log(person.id, 'connexion', person.name);
+      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(makeSession(person), SESSION_DAYS * 86400) });
     }
     if (p === '/api/logout' && req.method === 'POST')
-      return send(res, 200, { ok: true }, { 'Set-Cookie': `suivi_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookie()}` });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
 
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'Non connecté' });
@@ -258,16 +297,6 @@ const server = http.createServer(async (req, res) => {
     let m;
 
     if (p === '/api/me') return send(res, 200, { user: u, today: zurichNow().date, slack: !!SLACK_WEBHOOK_URL, briefTime: BRIEF_TIME });
-
-    if (p === '/api/password' && req.method === 'POST') {
-      const b = await json(req);
-      const row = db.prepare('SELECT pass FROM users WHERE id=?').get(u.id);
-      if (!checkPass(String(b.current || ''), row.pass)) return send(res, 400, { error: 'Mot de passe actuel incorrect.' });
-      if (String(b.next || '').length < 10) return send(res, 400, { error: '10 caractères minimum.' });
-      db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPass(b.next), u.id);
-      log(u.id, 'mot_de_passe_modifie');
-      return send(res, 200, { ok: true });
-    }
 
     /* Projets */
     if (p === '/api/projects' && req.method === 'GET') return send(res, 200, { projects: visibleProjects(u) });
@@ -344,39 +373,38 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, { text: Suivi.buildBrief(visibleProjects(u), zurichNow().date, { url: APP_URL }) });
     if (p === '/api/brief/send' && req.method === 'POST') {
       if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
-      await sendBrief('manuel par ' + u.email);
+      await sendBrief('manuel par ' + u.name);
       return send(res, 200, { ok: true });
     }
 
-    /* Équipe (administrateurs) */
+    /* Équipe (administrateurs) : chaque personne a un lien, pas un identifiant. */
+    const publicUser = row => ({ id: row.id, name: row.name, role: row.role, active: row.active, lien: linkPath(row.token) });
     if (p === '/api/users' && req.method === 'GET') {
-      const rows = db.prepare('SELECT id,email,name,role,active,created_at FROM users ORDER BY name').all();
-      return send(res, 200, { users: admin ? rows : rows.filter(r => r.active).map(r => ({ id: r.id, name: r.name, role: r.role })) });
+      const rows = db.prepare('SELECT id,name,role,active,token,created_at FROM users ORDER BY name').all();
+      return send(res, 200, { users: admin ? rows.map(publicUser) : rows.filter(r => r.active).map(r => ({ id: r.id, name: r.name, role: r.role })) });
     }
     if (p === '/api/users' && req.method === 'POST') {
       if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
       const b = await json(req);
-      const email = str(b.email, 200).toLowerCase().trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'E-mail invalide' });
+      const name = str(b.name, 120);
+      if (!name) return send(res, 400, { error: 'Indiquez le nom de la personne.' });
       if (!['admin', 'membre', 'invite'].includes(b.role)) return send(res, 400, { error: 'Rôle invalide' });
-      if (String(b.password || '').length < 10) return send(res, 400, { error: 'Mot de passe provisoire : 10 caractères minimum' });
-      if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return send(res, 409, { error: 'Cet e-mail a déjà un compte' });
-      db.prepare('INSERT INTO users (id,email,name,role,pass,created_at) VALUES (?,?,?,?,?,?)').run(uid(), email, str(b.name, 120) || email, b.role, hashPass(b.password), nowIso());
-      log(u.id, 'compte_cree', email);
-      return send(res, 201, { ok: true });
+      const created = insertUser(name, b.role, newAccessToken());
+      log(u.id, 'lien_cree', name);
+      return send(res, 201, { user: publicUser(created) });
     }
     if ((m = p.match(/^\/api\/users\/([\w-]+)$/)) && req.method === 'PUT') {
       if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
       const b = await json(req);
       const target = db.prepare('SELECT * FROM users WHERE id=?').get(m[1]);
-      if (!target) return send(res, 404, { error: 'Compte introuvable' });
+      if (!target) return send(res, 404, { error: 'Personne introuvable' });
       if (target.id === u.id && (b.role && b.role !== 'admin' || b.active === false)) return send(res, 400, { error: 'Vous ne pouvez pas retirer vos propres droits.' });
       if (b.role && ['admin', 'membre', 'invite'].includes(b.role)) db.prepare('UPDATE users SET role=? WHERE id=?').run(b.role, target.id);
       if (typeof b.active === 'boolean') db.prepare('UPDATE users SET active=? WHERE id=?').run(b.active ? 1 : 0, target.id);
       if (b.name) db.prepare('UPDATE users SET name=? WHERE id=?').run(str(b.name, 120), target.id);
-      if (b.password) { if (String(b.password).length < 10) return send(res, 400, { error: '10 caractères minimum' }); db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPass(b.password), target.id); }
-      log(u.id, 'compte_modifie', target.email);
-      return send(res, 200, { ok: true });
+      if (b.regen) db.prepare('UPDATE users SET token=? WHERE id=?').run(newAccessToken(), target.id);
+      log(u.id, b.regen ? 'lien_renouvele' : 'lien_modifie', target.name);
+      return send(res, 200, { user: publicUser(db.prepare('SELECT id,name,role,active,token FROM users WHERE id=?').get(target.id)) });
     }
     if (p === '/api/journal' && admin) return send(res, 200, { entries: db.prepare('SELECT j.at,j.action,j.detail,u.name FROM journal j LEFT JOIN users u ON u.id=j.user_id ORDER BY j.id DESC LIMIT 200').all() });
 

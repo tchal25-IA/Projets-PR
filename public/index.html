@@ -265,11 +265,11 @@ tr.vcur td{background:var(--bleu)}
     <div class="kick">Pôle retraite</div>
     <h1>Suivi des projets</h1>
     <div class="rule"></div>
+    <p class="note" style="color:#C9D0E6">Ouvrez le lien qui vous a été transmis, ou collez-le ici.</p>
     <form class="lform" id="loginForm">
-      <div><label class="f" for="lemail">E-mail</label><input type="email" id="lemail" autocomplete="username" required></div>
-      <div><label class="f" for="lpass">Mot de passe</label><input type="password" id="lpass" autocomplete="current-password" required></div>
+      <div><label class="f" for="llien">Lien d’accès</label><input type="text" id="llien" autocomplete="off" placeholder="https://…/acces/…" required></div>
       <div class="err" id="lerr" role="alert"></div>
-      <button class="btn mar" type="submit">Se connecter</button>
+      <button class="btn mar" type="submit">Entrer</button>
     </form>
     <button class="btn ghost" type="button" id="demoGo" style="width:100%;margin-top:14px">Ouvrir sans compte</button>
     <p class="note" style="color:#C9D0E6;margin-top:10px">Pour regarder et ajuster. Les changements restent dans ce navigateur, pas dans la base du serveur.</p>
@@ -363,7 +363,7 @@ const Demo = {
   async remove(id) { demoStore.p = demoStore.p.filter(x => x.id !== id); this.save(); },
   async upload(id, file) { const p = demoStore.p.find(x => x.id === id); const fid = nid(); demoBlobs.set(fid, file); p.pj.push({ id: fid, n: file.name, s: file.size, at: TODAY, mime: file.type || '' }); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
   async delFile(pid, fid) { const p = demoStore.p.find(x => x.id === pid); p.pj = p.pj.filter(f => f.id !== fid); demoBlobs.delete(fid); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
-  async users() { return [{ id: 'u1', name: 'Thib', email: 'thib@planifique.example', role: 'admin', active: 1 }, { id: 'u2', name: 'Responsable', email: 'responsable@planifique.example', role: 'membre', active: 1 }, { id: 'u3', name: 'Sofia', email: 'sofia@planifique.example', role: 'invite', active: 1 }]; },
+  async users() { return [{ id: 'u1', name: 'Thib', role: 'admin', active: 1, lien: '/acces/demonstration-thib' }, { id: 'u2', name: 'Responsable', role: 'membre', active: 1, lien: '/acces/demonstration-responsable' }, { id: 'u3', name: 'Sofia', role: 'invite', active: 1, lien: '/acces/demonstration-sofia' }]; },
   reset() { demoStore = { p: seed() }; demoBlobs.clear(); this.save(); }
 };
 async function call(method, url, body, headers) {
@@ -390,7 +390,7 @@ async function enterDemo() {
   demo = true; store = Demo;
   try { const r = await fetch('classeur.json'); if (r.ok) window.CLASSEUR = await r.json(); } catch (e) {}
   Demo.load();
-  ME = { id: 'u1', name: 'Thib', role: 'admin', email: 'thib@planifique.example' };
+  ME = { id: 'u1', name: 'Thib', role: 'admin' };
   calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
   $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = false;
   $('demoBar').textContent = window.CLASSEUR
@@ -427,11 +427,11 @@ async function refresh() {
   try { P = await store.list(); USERS = await store.users().catch(() => []); } catch (e) { toast(e.message); }
   render();
 }
-function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('lemail') && $('lemail').focus) $('lemail').focus(); }
+function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('llien') && $('llien').focus) $('llien').focus(); }
 $('demoGo').addEventListener('click', () => enterDemo());
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent = '';
-  try { await call('POST', '/api/login', { email: $('lemail').value, password: $('lpass').value }); $('lpass').value = ''; boot(); }
+  try { await call('POST', '/api/login', { lien: $('llien').value }); $('llien').value = ''; boot(); }
   catch (err) { $('lerr').textContent = err.message; }
 });
 
@@ -574,18 +574,27 @@ async function openPreview(pid, fid) {
 /* ---------- Équipe (administrateur) ---------- */
 function team() {
   const R = { admin: 'Administrateur', membre: 'Membre (tous les projets)', invite: 'Invité (projets ouverts)' };
-  app.innerHTML = `<div class="sec"><h2>Équipe et accès</h2><small>Seules les personnes listées ici peuvent se connecter.</small></div>
-  <div class="scroll"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Actif</th><th></th></tr></thead><tbody>
-  ${USERS.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-role="${esc(u.id)}" aria-label="Rôle" ${u.id === ME.id ? 'disabled' : ''}>${Object.keys(R).map(k => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></td>
-  <td><input type="checkbox" data-act="${esc(u.id)}" ${u.active ? 'checked' : ''} ${u.id === ME.id ? 'disabled' : ''} aria-label="Compte actif"></td><td><button class="btn sm" data-pw="${esc(u.id)}">Nouveau mot de passe</button></td></tr>`).join('')}
+  app.innerHTML = `<div class="sec"><h2>Équipe et liens d’accès</h2><small>Chaque personne ouvre son lien pour se connecter. Transmettez-le en message privé.</small></div>
+  <div class="scroll"><table><thead><tr><th>Nom</th><th>Rôle</th><th>Actif</th><th></th></tr></thead><tbody>
+  ${USERS.map(u => `<tr><td>${esc(u.name)}</td><td><select data-role="${esc(u.id)}" aria-label="Rôle" ${u.id === ME.id ? 'disabled' : ''}>${Object.keys(R).map(k => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></td>
+  <td><input type="checkbox" data-act="${esc(u.id)}" ${u.active ? 'checked' : ''} ${u.id === ME.id ? 'disabled' : ''} aria-label="Lien actif"></td>
+  <td><button class="btn sm" type="button" data-copy="${esc(u.lien || '')}">Copier le lien</button> <button class="btn sm" type="button" data-regen="${esc(u.id)}">Nouveau lien</button></td></tr>`).join('')}
   </tbody></table></div>
   <div class="blk"><h3>Ajouter une personne</h3><form id="addU" class="two">
   <div><label class="f" for="un">Nom affiché</label><input type="text" id="un" required></div>
-  <div><label class="f" for="ue">E-mail</label><input type="email" id="ue" required></div>
   <div><label class="f" for="ur">Rôle</label><select id="ur">${Object.keys(R).map(k => `<option value="${k}" ${k === 'membre' ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></div>
-  <div><label class="f" for="up">Mot de passe provisoire (10 caractères min.)</label><input type="text" id="up" minlength="10" required></div>
-  <div><button class="btn mar" type="submit">Créer le compte</button></div></form>
-  <p class="note">Transmettez le mot de passe provisoire de vive voix ou par Teams ; la personne le change ensuite depuis « Mon compte ». Un invité ne voit que les projets que vous lui ouvrez dans la fiche projet.</p></div>`;
+  <div><button class="btn mar" type="submit">Créer le lien</button></div></form>
+  <p class="note">Un membre voit tous les projets. Un invité ne voit que les projets que vous lui ouvrez dans la fiche. « Nouveau lien » coupe l’ancien : la personne doit ouvrir le nouveau.</p></div>`;
+}
+function fullLien(path) { return location.origin + (path || ''); }
+function showLien(name, path) {
+  const url = fullLien(path);
+  $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox"><h2 style="font-size:22px">Lien de ${esc(name)}</h2><p class="note">À envoyer en message privé. Ouvrir ce lien connecte la personne.</p><input type="text" id="lienOut" readonly value="${esc(url)}" aria-label="Lien d’accès"><div style="display:flex;gap:8px"><button class="btn mar" type="button" id="copyLien">Copier le lien</button><button class="btn" type="button" id="mclose">Fermer</button></div></div></div>`;
+  const el = $('lienOut'); if (el && el.select) el.select();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Lien copié.'); }
+  catch (e) { toast('Sélectionnez le lien et copiez-le.'); }
 }
 async function userAction(id, body) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); try { await call('PUT', '/api/users/' + id, body); toast('Compte mis à jour.'); USERS = await Api.users(); render(); } catch (e) { toast(e.message); } }
 
@@ -655,7 +664,7 @@ function render() {
   $('fMe').setAttribute('aria-pressed', mine); $('fAll').setAttribute('aria-pressed', !mine);
   if (view === 'dash' && window.Dashboard) window.Dashboard.render(app);
   else ({ vue, cal, brief, team })[view]();
-  $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.email;
+  $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.name;
   if (openId) { const sc = $('pan').scrollTop; panel(); $('pan').scrollTop = sc; }
 }
 const close = () => { openId = null; $('ov').classList.remove('on'); render(); };
@@ -667,20 +676,17 @@ $('newP').onclick = async () => {
   catch (e) { toast(e.message); }
 };
 $('acct').onclick = () => {
-  $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwf"><h2 style="font-size:22px">Mon compte</h2><p class="note" style="margin:0">${esc(ME.name)} · ${esc(ME.email)}</p>
-  ${demo ? '<p class="note">Mode démonstration.</p>' : `<div><label class="f" for="pc">Mot de passe actuel</label><input type="password" id="pc" autocomplete="current-password" required></div><div><label class="f" for="pn">Nouveau mot de passe (10 caractères min.)</label><input type="password" id="pn" minlength="10" autocomplete="new-password" required></div><div class="err" id="perr"></div><button class="btn mar" type="submit">Changer le mot de passe</button>`}
-  <div style="display:flex;gap:8px">${demo ? '' : '<button class="btn" type="button" id="logout">Se déconnecter</button>'}<button class="btn" type="button" id="mclose">Fermer</button></div></form></div>`;
+  const R = { admin: 'Administrateur', membre: 'Membre', invite: 'Invité' };
+  $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox"><h2 style="font-size:22px">Mon accès</h2><p class="note" style="margin:0">${esc(ME.name)} · ${esc(R[ME.role] || ME.role)}</p>
+  ${demo ? '<p class="note">Mode démonstration.</p>' : '<p class="note">Vous êtes entré avec votre lien personnel.</p>'}
+  <div style="display:flex;gap:8px">${demo ? '' : '<button class="btn" type="button" id="logout">Se déconnecter</button>'}<button class="btn" type="button" id="mclose">Fermer</button></div></div></div>`;
 };
 $('modal').addEventListener('click', async e => {
   const act = e.target.closest('[data-act]');
   if (act && (act.dataset.act === 'pj-dl' || act.dataset.act === 'pj-prev')) { e.stopPropagation(); await onFileAct(act); return; }
+  if (e.target.id === 'copyLien') { const el = $('lienOut'); if (el) await copyText(el.value); return; }
   if (e.target.id === 'mbg' || e.target.id === 'mclose') { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   if (e.target.id === 'logout') { await call('POST', '/api/logout').catch(() => {}); $('modal').innerHTML = ''; showLogin(); }
-});
-$('modal').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (e.target.id === 'pwf') { try { await call('POST', '/api/password', { current: $('pc').value, next: $('pn').value }); $('modal').innerHTML = ''; toast('Mot de passe modifié.'); } catch (err) { $('perr').textContent = err.message; } }
-  if (e.target.id === 'pwr') { try { await call('PUT', '/api/users/' + e.target.dataset.id, { password: $('rpw').value }); $('modal').innerHTML = ''; toast('Mot de passe provisoire enregistré.'); } catch (err) { $('perr').textContent = err.message; } }
 });
 async function removeProject(id) {
   await saving;
@@ -715,8 +721,23 @@ app.addEventListener('click', async e => {
   if (id === 'reset') { Demo.reset(); refresh(); }
   if (id === 'dlpdf') saveBlob('synthese-pole-' + (synDate || TODAY) + '.pdf', new Blob([Pdf.bytes(syntheseDoc())], { type: 'application/pdf' }));
   if (id === 'sendNow') { try { await call('POST', '/api/brief/send'); toast('Brief envoyé sur Slack.'); } catch (err) { toast(err.message); } }
-  const pw = e.target.dataset.pw;
-  if (pw) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwr" data-id="${esc(pw)}"><h2 style="font-size:22px">Nouveau mot de passe provisoire</h2><input type="text" id="rpw" minlength="10" required aria-label="Mot de passe provisoire"><div class="err" id="perr"></div><div style="display:flex;gap:8px"><button class="btn mar" type="submit">Enregistrer</button><button class="btn" type="button" id="mclose">Annuler</button></div></form></div>`; }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    if (demo) return toast('Mode démonstration : les liens ne connectent pas au serveur.');
+    await copyText(fullLien(copy.dataset.copy));
+    return;
+  }
+  const regen = e.target.closest('[data-regen]');
+  if (regen) {
+    if (demo) return toast('Mode démonstration : comptes non modifiables.');
+    if (!confirm('Le lien actuel ne fonctionnera plus. La personne devra ouvrir le nouveau.')) return;
+    try {
+      const r = await call('PUT', '/api/users/' + regen.dataset.regen, { regen: true });
+      USERS = await Api.users(); render();
+      const u = USERS.find(x => x.id === regen.dataset.regen);
+      showLien(u ? u.name : 'cette personne', r.user.lien);
+    } catch (err) { toast(err.message); }
+  }
 });
 app.addEventListener('input', e => { if (window.Dashboard && window.Dashboard.onInput(e)) return; });
 async function onFileAct(act) {
@@ -749,7 +770,14 @@ app.addEventListener('change', e => {
 });
 app.addEventListener('submit', async e => {
   e.preventDefault();
-  if (e.target.id === 'addU') { if (demo) return toast('Mode démonstration : comptes non modifiables.'); try { await call('POST', '/api/users', { name: $('un').value, email: $('ue').value, role: $('ur').value, password: $('up').value }); toast('Compte créé.'); USERS = await Api.users(); render(); } catch (err) { toast(err.message); } }
+  if (e.target.id === 'addU') {
+    if (demo) return toast('Mode démonstration : comptes non modifiables.');
+    try {
+      const r = await call('POST', '/api/users', { name: $('un').value, role: $('ur').value });
+      USERS = await Api.users(); render();
+      showLien(r.user.name, r.user.lien);
+    } catch (err) { toast(err.message); }
+  }
 });
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => {

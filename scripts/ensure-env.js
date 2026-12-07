@@ -20,5 +20,4 @@ else text = 'SESSION_SECRET=' + secret + '\n' + text;
 fs.writeFileSync(envPath, text, { mode: 0o600 });
 console.log('Fichier .env créé pour cet ordinateur (ignoré par Git).');
 console.log('Ouvrez http://localhost:3000');
-console.log('E-mail : thib@planifique.example');
-console.log('Mot de passe : Planifique-2026');
+console.log('Au premier démarrage, le journal affiche le lien administrateur : LIEN_ADMINISTRATEUR /acces/…');

@@ -117,8 +117,8 @@ Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` 
 
 Depuis la vue globale, un clic sur un projet ouvre son tableau de bord.
 
-- **Personnaliser** réordonne les blocs, en masque, et permet d’ajouter une note libre ou une liste de suivi (colonnes au choix, par exemple Fait, ou CDC / Procédures / Code / Tests).
-- La **fiche** (réunion, pièces jointes, accès des invités, archivage) reste accessible depuis le bouton « Fiche, réunions, pièces jointes ».
+- **Modifier** ouvre la fiche : titre, description, responsable, membres, délai, couleur, étapes, réunions et pièces jointes. **Personnaliser** réordonne les blocs, en masque, change la couleur, et permet d’ajouter une note ou une liste de suivi. **Supprimer** retire le projet (administrateur), après confirmation.
+- Ces trois actions sont aussi sur chaque carte de la vue globale.
 
 ### Classeur démarches
 
@@ -127,7 +127,7 @@ Le projet est créé au premier démarrage. Son tableau de bord reprend la repri
 - **Synthèse** : 84 cas, cases cochées par étape (CDC 59, procédures 57, code 54, tests 37, 37 cas terminés au 7 décembre 2026).
 - **Versions** : « Reprise 1 » est l’instantané importé. « Enregistrer la version courante » en fige une nouvelle. « Consulter » est en lecture seule. « Reprendre » recopie un instantané dans la version courante.
 - **Thèmes et sous-thèmes** : Résident FR, Résident CH, Résident CH → FR, puis le détail par thème.
-- **Cas par thème** : coches CDC, Procédures, Code, Tests. « Organiser les thèmes » ajoute, renomme, réordonne ou retire un thème, un sous-thème ou un cas.
+- **Cas par thème** : coches CDC, Procédures, Code, Tests. La liste **Suite** met un cas de côté sans effacer les coches : Pour plus tard, En pause, En attente ou Écarté. Le filtre du même nom les retrouve. « Organiser les thèmes » ajoute, renomme, réordonne ou retire un thème, un sous-thème ou un cas.
 - **Cas encore ouverts** et **ajustements ouverts** (au départ : ayant droit CMU, demande « sommaire » et question « procédures »).
 
 Les cases modifiées sont enregistrées avec le projet. Le brief Slack et l’export CSV incluent l’avancement des cas.

@@ -13,6 +13,10 @@
   let noteId = null;
   let renId = null;
   let ask = null;
+  let askDel = false;
+  let pendingCustom = false;
+  let suiteF = '';
+  let scopeCards = {};
   let pendingSel = '';
   let focusQ = false;
   let qPos = 0;
@@ -25,11 +29,14 @@
     const id = pid();
     if (id === lastPid) return;
     lastPid = id;
-    custom = false;
+    custom = pendingCustom;
+    pendingCustom = false;
     organise = false;
     versionId = null;
     root = 'all';
     q = '';
+    suiteF = '';
+    askDel = false;
     closed = new Set();
     closedKey = '';
     noteId = null;
@@ -59,11 +66,12 @@
     return { nodes: v.nodes || [], cards: v.cards || {}, readonly: true, version: v };
   }
 
-  function inScope(ix, id) {
+  function inScope(ix, id, ignoreSuite) {
     const D = Dem();
     if (root !== 'all' && D.rootOf(ix, id) !== root) return false;
     const query = q.trim().toLowerCase();
     if (query && !D.pathOf(ix, id, true).toLowerCase().includes(query)) return false;
+    if (!ignoreSuite && suiteF && D.card(scopeCards, id).suite !== suiteF) return false;
     return true;
   }
 
@@ -85,14 +93,24 @@
   function bar(r) {
     const o = r.cas ? r.termines / r.cas * 100 : 0;
     const w = r.cas ? r.enCours / r.cas * 100 : 0;
-    return `<span class="db-bar" title="${r.termines} terminés, ${r.enCours} en cours"><i class="ok" style="width:${o}%"></i><i class="wip" style="width:${w}%"></i></span>`;
+    const l = r.cas ? (r.reportes || 0) / r.cas * 100 : 0;
+    return `<span class="db-bar" title="${r.termines} terminés, ${r.enCours} en cours, ${r.reportes || 0} mis de côté"><i class="ok" style="width:${o}%"></i><i class="wip" style="width:${w}%"></i><i class="later" style="width:${l}%"></i></span>`;
   }
 
-  function pill(st) {
-    const s = Dem().leafStatus(st);
-    const cls = s === 2 ? 's-done' : s === 1 ? 's-run' : 's-todo';
-    const lab = s === 2 ? 'Terminé' : s === 1 ? 'En cours' : 'À faire';
+  function pill(st, suite) {
+    const D = Dem();
+    const s = D.leafStatus(st);
+    if (s === 2) return '<span class="pill s-done">Terminé</span>';
+    const meta = D.SUITES.find(x => x.id === suite);
+    if (meta && meta.id) return `<span class="pill s-soon">${esc(meta.label)}</span>`;
+    const cls = s === 1 ? 's-run' : 's-todo';
+    const lab = s === 1 ? 'En cours' : 'À faire';
     return `<span class="pill ${cls}">${lab}</span>`;
+  }
+
+  function suiteSelect(id, suite, readonly) {
+    const opts = Dem().SUITES.map(s => `<option value="${esc(s.id)}" ${suite === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('');
+    return `<select class="db-suite" data-suite="${esc(id)}" aria-label="Suite de ce cas" ${readonly ? 'disabled' : ''}>${opts}</select>`;
   }
 
   function togs(id, st, readonly, group) {
@@ -131,7 +149,8 @@
       ? `<textarea class="db-note" data-note="${esc(node.id)}" aria-label="Note">${esc(c.note || '')}</textarea>`
       : (c.note ? `<div class="np">${esc(c.note)}</div>` : '');
     const noteBtn = !readonly && noteId !== node.id ? `<button type="button" class="btn sm" data-d="note" data-id="${esc(node.id)}">Note</button>` : '';
-    return `<div class="db-cas"><div><div class="db-nm">${name}${pages}${late ? ' <span class="pill s-late">Retard</span>' : ''}</div>${note}${tags ? `<div class="db-tags">${tags}</div>` : ''}${org}</div><div class="db-side"><div class="togs">${togs(node.id, c.st, readonly, false)}</div>${pill(c.st)}${noteBtn}</div></div>`;
+    const latePill = late && !c.suite ? ' <span class="pill s-late">Retard</span>' : '';
+    return `<div class="db-cas"><div><div class="db-nm">${name}${pages}${latePill}</div>${note}${tags ? `<div class="db-tags">${tags}</div>` : ''}${org}</div><div class="db-side">${suiteSelect(node.id, c.suite, readonly)}<div class="togs">${togs(node.id, c.st, readonly, false)}</div>${pill(c.st, c.suite)}${noteBtn}</div></div>`;
   }
 
   function groupHtml(ix, node, cards, readonly, depth) {
@@ -141,9 +160,9 @@
       return casHtml(ix, node, cards, readonly);
     }
     const ids = D.leavesOf(ix, node.id).filter(id => inScope(ix, id));
-    if (q.trim() && !ids.length) return '';
+    if ((q.trim() || suiteF) && !ids.length) return '';
     const r = D.rollup(cards, D.leavesOf(ix, node.id).filter(id => inScope(ix, id)));
-    const isClosed = !q.trim() && closed.has(node.id);
+    const isClosed = !q.trim() && !suiteF && closed.has(node.id);
     const kids = (ix.C[node.id] || []).map(ch => groupHtml(ix, ch, cards, readonly, depth + 1)).join('');
     const pc = r.cas ? Math.round(100 * r.termines / r.cas) : 0;
     const name = renId === node.id
@@ -169,7 +188,8 @@
       const pc = roll.cas ? Math.round(100 * roll.termines / roll.cas) : 0;
       return `<button type="button" data-d="root" data-id="${esc(r.id)}" aria-pressed="${root === r.id ? 'true' : 'false'}">${esc(r.name)} <small>${roll.cas ? pc + ' %' : 'vide'}</small></button>`;
     })).join('');
-    return `<div class="db-tools"><input id="db-q" type="search" placeholder="Thème, sous-thème ou cas" value="${esc(q)}" aria-label="Recherche"><div class="roots" role="group" aria-label="Classeur">${btns}</div></div>`;
+    const suites = D.SUITES.filter(s => s.id).map(s => `<button type="button" data-d="suite" data-id="${esc(s.id)}" aria-pressed="${suiteF === s.id ? 'true' : 'false'}">${esc(s.label)}</button>`).join('');
+    return `<div class="db-tools"><input id="db-q" type="search" placeholder="Thème, sous-thème ou cas" value="${esc(q)}" aria-label="Recherche"><div class="roots" role="group" aria-label="Classeur">${btns}</div><div class="roots" role="group" aria-label="Suite des cas"><button type="button" data-d="suite" data-id="" aria-pressed="${suiteF ? 'false' : 'true'}">Toutes les suites</button>${suites}</div></div>`;
   }
 
   let viewCards = null;
@@ -182,7 +202,7 @@
     if (view) {
       const full = D.stats({ nodes: view.nodes, cards: view.cards });
       const sub = (root !== 'all' || q.trim()) ? D.stats({ nodes: view.nodes, cards: view.cards }, { root, q }) : null;
-      body += `<div class="kpis"><div class="kpi"><b>${full.cas}</b><span>cas</span></div><div class="kpi"><b>${full.termines}</b><span>terminés</span></div><div class="kpi"><b>${full.enCours}</b><span>en cours</span></div><div class="kpi"><b>${full.aFaire}</b><span>à faire</span></div><div class="kpi ${full.ajustementsOuverts ? '' : ''}"><b>${full.ajustementsOuverts}</b><span>ajustements ouverts</span></div></div>`;
+      body += `<div class="kpis"><div class="kpi"><b>${full.cas}</b><span>cas</span></div><div class="kpi"><b>${full.termines}</b><span>terminés</span></div><div class="kpi"><b>${full.enCours}</b><span>en cours</span></div><div class="kpi"><b>${full.aFaire}</b><span>à faire</span></div><div class="kpi"><b>${full.reportes || 0}</b><span>mis de côté</span></div><div class="kpi"><b>${full.ajustementsOuverts}</b><span>ajustements ouverts</span></div></div>`;
       body += `<div class="stages">${D.STAGES.map((s, i) => {
         const d = full.stages[i];
         const pc = full.cas ? Math.round(100 * d / full.cas) : 0;
@@ -278,15 +298,26 @@
     const body = roots.map(r => groupHtml(ix, r, view.cards, view.readonly, 0)).join('');
     const orgBtn = view.readonly ? '' : `<button type="button" class="btn sm ${organise ? 'mar' : ''}" data-d="organise">${organise ? 'Terminer l’organisation' : 'Organiser les thèmes'}</button>`;
     const addRoot = organise && !view.readonly ? `<button type="button" class="btn sm" data-d="add" data-id="" data-kind="theme">Ajouter un classeur</button>` : '';
-    return `<div class="db-row">${orgBtn}<button type="button" class="btn sm" data-d="exp">Tout déplier</button><button type="button" class="btn sm" data-d="col">Tout replier</button>${addRoot}<span class="note">CDC : cahier des charges · Proc. : procédures · une case est terminée lorsque les quatre étapes sont cochées.</span></div>${body || '<p class="empty">Rien à afficher pour ce filtre.</p>'}`;
+    return `<div class="db-row">${orgBtn}<button type="button" class="btn sm" data-d="exp">Tout déplier</button><button type="button" class="btn sm" data-d="col">Tout replier</button>${addRoot}<span class="note">CDC : cahier des charges · Proc. : procédures · une case est terminée lorsque les quatre étapes sont cochées. La liste « Suite » met un cas de côté sans effacer ses coches : pour plus tard, en pause, en attente ou écarté.</span></div>${body || '<p class="empty">Rien à afficher pour ce filtre.</p>'}`;
   }
 
   function reste(view) {
     const D = Dem();
     const ix = D.index(view.nodes);
-    const ids = ix.leaves.map(n => n.id).filter(id => inScope(ix, id) && D.leafStatus(D.card(view.cards, id).st) !== 2);
-    if (!ids.length) return '<p class="empty">Tous les cas de cet affichage sont terminés.</p>';
-    return `<p class="note">${ids.length} cas encore ouverts. Les cases se mettent à jour aussi ici.</p>` + ids.map(id => {
+    const ids = ix.leaves.map(n => n.id).filter(id => {
+      if (!inScope(ix, id)) return false;
+      const c = D.card(view.cards, id);
+      if (D.leafStatus(c.st) === 2) return false;
+      if (!suiteF && c.suite) return false;
+      return true;
+    });
+    const aside = ix.leaves.filter(n => {
+      const c = D.card(view.cards, n.id);
+      return c.suite && D.leafStatus(c.st) !== 2 && inScope(ix, n.id, true);
+    }).length;
+    if (!ids.length) return `<p class="empty">${aside && !suiteF ? aside + ' cas sont mis de côté. Choisissez « Pour plus tard », « En pause », « En attente » ou « Écarté » dans les filtres pour les revoir.' : 'Tous les cas de cet affichage sont terminés.'}</p>`;
+    const note = aside && !suiteF ? ` ${aside} autre(s) cas sont mis de côté.` : '';
+    return `<p class="note">${ids.length} cas encore ouverts.${note} Les cases se mettent à jour aussi ici.</p>` + ids.map(id => {
       const path = D.pathOf(ix, id, true);
       return `<div class="db-path">${esc(path)}</div>` + casHtml(ix, ix.M[id], view.cards, view.readonly);
     }).join('');
@@ -369,6 +400,7 @@
     const S = ui.S;
     const D = Dem();
     const view = viewOf(p);
+    scopeCards = view ? view.cards : {};
     const st = S.status(p, ui.today());
     const blocs = blocsOf(p).filter(b => b.on !== false);
     const hidden = blocsOf(p).filter(b => b.on === false);
@@ -380,10 +412,15 @@
       const catalog = [['synthese', 'Synthèse'], ['attendus', 'Ce qui est attendu'], ['etapes', 'Étapes et délais'], ['reunions', 'Réunions']];
       if (p.tableau && p.tableau.demarches) catalog.push(['versions', 'Versions'], ['themes', 'Thèmes et sous-thèmes'], ['arbre', 'Cas par thème'], ['reste', 'Cas encore ouverts'], ['ajustements', 'Ajustements ouverts']);
       const missing = catalog.filter(c => !have.has(c[0]));
-      cust = `<div class="db-cust"><b>Personnalisation.</b> Réordonnez les blocs, masquez ceux qui ne servent pas à ce projet, ou ajoutez une note libre et une liste de suivi. <span class="db-row"><button type="button" class="btn sm" data-d="add-texte">Ajouter une note</button><button type="button" class="btn sm" data-d="add-liste">Ajouter une liste de suivi</button>${missing.map(c => `<button type="button" class="btn sm" data-d="bloc-std" data-type="${c[0]}">Afficher : ${esc(c[1])}</button>`).join('')}</span>${hidden.length ? `<div class="note">Masqués : ${hidden.map(b => `${esc(b.titre)} <button type="button" class="btn sm" data-d="bloc-show" data-id="${esc(b.id)}">Afficher</button>`).join(' ')}</div>` : ''}</div>`;
+      const colors = (ui.colors ? ui.colors() : []).map((c, i) => `<button type="button" class="swatch" data-d="couleur" data-id="${i}" style="background:${c}" aria-pressed="${(p.couleur || 0) === i ? 'true' : 'false'}" aria-label="${['Marine', 'Or', 'Bleu', 'Or foncé', 'Lavande', 'Ardoise'][i] || 'Couleur'}"></button>`).join('');
+      cust = `<div class="db-cust"><b>Personnalisation.</b> Choisissez la couleur, réordonnez les blocs, masquez ceux qui ne servent pas, ou ajoutez une note et une liste de suivi. Le titre, le responsable et le délai se modifient dans la synthèse, ou via « Modifier ». <span class="db-colors" role="group" aria-label="Couleur du projet">${colors}</span><span class="db-row"><button type="button" class="btn sm" data-d="add-texte">Ajouter une note</button><button type="button" class="btn sm" data-d="add-liste">Ajouter une liste de suivi</button>${missing.map(c => `<button type="button" class="btn sm" data-d="bloc-std" data-type="${c[0]}">Afficher : ${esc(c[1])}</button>`).join('')}</span>${hidden.length ? `<div class="note">Masqués : ${hidden.map(b => `${esc(b.titre)} <button type="button" class="btn sm" data-d="bloc-show" data-id="${esc(b.id)}">Afficher</button>`).join(' ')}</div>` : ''}</div>`;
     }
     const tools = view ? toolsHtml(D.index(view.nodes), view.cards) : '';
-    host.innerHTML = `<div class="db-top"><button type="button" class="btn sm" data-d="back">← Tous les projets</button><div class="acts"><button type="button" class="btn sm" data-d="fiche">Fiche, réunions, pièces jointes</button><button type="button" class="btn sm ${custom ? 'mar' : ''}" data-d="custom">${custom ? 'Terminer' : 'Personnaliser'}</button></div></div>
+    const role = (ui.me() || {}).role;
+    const headActs = askDel
+      ? `<button type="button" class="btn sm danger" data-d="del-projet-yes">Confirmer la suppression</button><button type="button" class="btn sm" data-d="del-projet-no">Annuler</button>`
+      : `${role === 'invite' ? '<button type="button" class="btn sm" data-d="fiche">Fiche</button>' : `<button type="button" class="btn sm" data-d="fiche">Modifier</button><button type="button" class="btn sm ${custom ? 'mar' : ''}" data-d="custom">${custom ? 'Terminer' : 'Personnaliser'}</button>`}${role === 'admin' ? '<button type="button" class="btn sm danger" data-d="del-projet">Supprimer</button>' : ''}`;
+    host.innerHTML = `<div class="db-top"><button type="button" class="btn sm" data-d="back">← Tous les projets</button><div class="acts">${headActs}</div></div>
     <div class="ph" style="border-top:4px solid ${ui.col(p)}"><div class="kick">Tableau de bord du projet</div><input class="db-ti" id="db-ti" value="${esc(p.titre)}" aria-label="Titre du projet"><div class="meta"><span class="pill s-${st.key}">${esc(st.label)}</span><span><b>${S.progress(p)} %</b></span><span>Responsable : <b>${esc(p.resp || '—')}</b></span>${p.fin ? `<span>Délai final : <b>${esc(ui.fdl(p.fin, { day: 'numeric', month: 'long', year: 'numeric' }))}</b></span>` : ''}${view ? `<span><b>${D.stats(p.tableau.demarches).termines}/${D.stats(p.tableau.demarches).cas}</b> cas</span>` : ''}</div></div>
     ${banner}${cust}${tools}${blocs.map(b => `<section class="db-bloc" id="bloc-${esc(b.id)}">${blocHead(b)}${blocBody(b, p, view)}</section>`).join('')}`;
     if (pendingSel) {
@@ -425,6 +462,11 @@
     const view = viewOf(p);
     if (d === 'fiche') { ui.openFiche(); return true; }
     if (d === 'custom') { custom = !custom; ui.render(); return true; }
+    if (d === 'couleur') { ui.upd(pr => { pr.couleur = (+id) % 12; }); return true; }
+    if (d === 'del-projet') { askDel = true; ui.render(); return true; }
+    if (d === 'del-projet-no') { askDel = false; ui.render(); return true; }
+    if (d === 'del-projet-yes') { askDel = false; ui.removeProject(); return true; }
+    if (d === 'suite') { suiteF = id || ''; ui.render(); return true; }
     if (d === 'root') { root = id; ui.render(); return true; }
     if (d === 'tree') {
       if (closed.has(id)) closed.delete(id); else closed.add(id);
@@ -548,6 +590,11 @@
     if (t.id === 'db-resp') { ui.upd(pr => { pr.resp = t.value.trim(); }); return true; }
     if (t.id === 'db-mem') { ui.upd(pr => { pr.membres = t.value.split(',').map(s => s.trim()).filter(Boolean); }); return true; }
     if (t.id === 'db-fin') { ui.upd(pr => { pr.fin = t.value; }); return true; }
+    if (t.dataset.suite != null) {
+      if (viewOf(p).readonly) return true;
+      ui.upd(pr => D.setSuite(pr.tableau.demarches, t.dataset.suite, t.value));
+      return true;
+    }
     if (t.dataset.att != null) { ui.upd(pr => { pr.attendus[+t.dataset.att].ok = t.checked; }); return true; }
     if (t.dataset.et) { ui.upd(pr => { const x = pr.etapes.find(y => y.id === t.dataset.et); if (x) { x.ok = t.checked; x.doneAt = t.checked ? ui.today() : ''; } }); return true; }
     if (t.dataset.bt) { ui.upd(pr => { const b = (pr.tableau.blocs || []).find(x => x.id === t.dataset.bt); if (b && t.value.trim()) b.titre = t.value.trim(); }); return true; }
@@ -589,5 +636,7 @@
     ui.toast('Version « ' + r.version.label + ' » enregistrée.');
   });
 
-  window.Dashboard = { render, onClick, onChange, onInput };
+  function arm(mode) { if (mode === 'custom') pendingCustom = true; }
+
+  window.Dashboard = { render, onClick, onChange, onInput, arm };
 })();

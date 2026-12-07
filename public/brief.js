@@ -78,7 +78,7 @@
       li(en.sort((a, b) => ((a.fin || '9') < (b.fin || '9') ? -1 : 1)), p => {
         const n = nextStep(p);
         const b = binderStats(p);
-        const extra = b ? `, ${b.termines}/${b.cas} cas (CDC ${b.stages[0]}, procédures ${b.stages[1]}, code ${b.stages[2]}, tests ${b.stages[3]})` : '';
+        const extra = b ? `, ${b.termines}/${b.cas} cas (CDC ${b.stages[0]}, procédures ${b.stages[1]}, code ${b.stages[2]}, tests ${b.stages[3]}${b.reportes ? `, ${b.reportes} mis de côté` : ''})` : '';
         return `• ${p.titre} — ${status(p, today).label}, ${progress(p)} %${extra}, prochaine étape : ${n ? n.t + ' (' + fd(n.d) + ')' : 'aucune'}`;
       })
     ];
@@ -100,20 +100,21 @@
   function buildCSV(projects, today) {
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const yn = v => (v ? 'oui' : 'non');
-    const rows = [['Projet', 'Responsable', 'Membres', 'Statut', 'Avancement %', 'Délai final', 'Étape', 'Échéance étape', 'Étape faite', 'CDC', 'Procédures', 'Code', 'Tests']];
+    const rows = [['Projet', 'Responsable', 'Membres', 'Statut', 'Avancement %', 'Délai final', 'Étape', 'Échéance étape', 'Étape faite', 'CDC', 'Procédures', 'Code', 'Tests', 'Suite']];
     const lib = binderLib();
     projects.forEach(p => {
       const base = [p.titre, p.resp, (p.membres || []).join(', '), status(p, today).label, progress(p), p.fin || ''];
       const e = (p.etapes || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1));
-      const push = (etape, echeance, fait, stages) => rows.push(base.concat([etape, echeance, fait, stages[0], stages[1], stages[2], stages[3]]));
-      if (!e.length) push('', '', '', ['', '', '', '']);
-      e.forEach(x => push(x.t, x.d, x.ok ? 'oui' : 'non', ['', '', '', '']));
+      const push = (etape, echeance, fait, stages, suite) => rows.push(base.concat([etape, echeance, fait, stages[0], stages[1], stages[2], stages[3], suite || '']));
+      if (!e.length) push('', '', '', ['', '', '', ''], '');
+      e.forEach(x => push(x.t, x.d, x.ok ? 'oui' : 'non', ['', '', '', ''], ''));
       const d = p.tableau && p.tableau.demarches;
       if (d && lib) {
         const ix = lib.index(d.nodes);
         ix.leaves.forEach(n => {
           const c = lib.card(d.cards, n.id);
-          push(lib.pathOf(ix, n.id, true), c.due || '', lib.leafStatus(c.st) === 2 ? 'oui' : 'non', c.st.map(yn));
+          const suite = (lib.SUITES || []).find(s => s.id && s.id === c.suite);
+          push(lib.pathOf(ix, n.id, true), c.due || '', lib.leafStatus(c.st) === 2 ? 'oui' : 'non', c.st.map(yn), suite ? suite.label : '');
         });
       }
     });

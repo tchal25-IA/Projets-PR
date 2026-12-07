@@ -78,6 +78,16 @@ assert.match(csv, /CDC/);
 const faits = csv.split('\n').filter(l => l.includes('"oui";"oui";"oui";"oui";"oui"')).length;
 assert.equal(faits, 37, 'lignes de cas terminés dans le CSV');
 
+const avantSuite = D.stats(dem);
+D.setSuite(dem, 'n061', 'plus-tard');
+assert.equal(D.stats(dem).reportes, avantSuite.reportes + 1);
+assert.equal(D.stats(dem).enCours, avantSuite.enCours - 1);
+assert.equal(D.stats(dem).aFaire, avantSuite.aFaire);
+assert.equal(D.cleanTableau(projet.tableau).demarches.cards.n061.suite, 'plus-tard');
+D.setSuite(dem, 'n061', 'inconnu');
+assert.equal(D.card(dem.cards, 'n061').suite, '');
+assert.equal(D.stats(dem).enCours, avantSuite.enCours);
+
 const sale = D.cleanTableau({
   blocs: [{ id: 'x', type: 'script', titre: '<b>', on: true }, { type: 'texte', titre: 'Note', corps: 'Bonjour' }],
   demarches: { nodes: [{ id: 'r-fr', name: 'Résident FR', p: '', o: 0 }, { id: '../x', name: 'no', p: 'r-fr', o: 0 }, { id: 'n1', name: 'Cas', p: 'absent', o: 0 }], cards: { n1: { st: [2, -1, 1, 0] } } }

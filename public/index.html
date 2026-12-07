@@ -77,6 +77,8 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 56px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:10px;width:100%;border-top:4px solid var(--c)}
 .card:hover{border-color:var(--filet);box-shadow:0 4px 18px rgba(36,41,86,.08)}
+.card-open{border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:10px;color:inherit;width:100%}
+.card-acts{display:flex;gap:8px;flex-wrap:wrap}
 .card h3{font-size:19px}
 .card p{margin:0;color:var(--mut);font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--soft)}
@@ -221,6 +223,11 @@ footer{max-width:1280px;margin:0 auto;padding:18px max(4vw,16px) 28px;border-top
 .db-bar i{display:block;height:100%}
 .db-bar .ok{background:var(--ok)}
 .db-bar .wip{background:var(--or)}
+.db-bar .later{background:var(--filet)}
+.db-suite{width:auto;max-width:11.5em;font-size:13.5px;padding:6px 8px}
+.db-colors{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.swatch{width:28px;height:28px;min-height:28px;border-radius:50%;border:2px solid #fff;outline:1px solid var(--filet);padding:0}
+.swatch[aria-pressed=true]{outline:2px solid var(--marine)}
 .db-kids{padding:0 12px 10px}
 .db-h3{font-size:18px;margin:14px 0 8px}
 .db-path{font-size:13px;color:var(--soft);margin-top:10px}
@@ -370,7 +377,7 @@ const Api = {
 };
 
 let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
-let view = 'vue', mine = true, calM, openId = null, dashId = null;
+let view = 'vue', mine = true, calM, openId = null, dashId = null, confirmDel = null;
 
 async function enterDemo() {
   demo = true; store = Demo;
@@ -448,13 +455,18 @@ function vue() {
   }).join('');
   const cards = L.map(p => {
     const s = st(p), n = S.nextStep(p), b = S.binderStats(p);
-    return `<button class="card" data-o="${esc(p.id)}" style="--c:${col(p)}">
+    const acts = ME.role === 'invite' ? '' : confirmDel === p.id
+      ? `<div class="card-acts"><button type="button" class="btn sm danger" data-act="del-yes" data-id="${esc(p.id)}">Confirmer la suppression</button><button type="button" class="btn sm" data-act="del-no" data-id="${esc(p.id)}">Annuler</button></div>`
+      : `<div class="card-acts"><button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">Modifier</button><button type="button" class="btn sm" data-act="custom" data-id="${esc(p.id)}">Personnaliser</button>${ME.role === 'admin' ? `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">Supprimer</button>` : ''}</div>`;
+    return `<article class="card" style="--c:${col(p)}">
+      <button type="button" class="card-open" data-o="${esc(p.id)}">
       <div class="meta"><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
       <h3>${esc(p.titre)}</h3><p>${esc(p.desc)}</p>
       <div class="prog" aria-label="Avancement ${S.progress(p)} %"><i style="width:${S.progress(p)}%"></i></div>
       <div class="meta"><span><b>${S.progress(p)} %</b> ${b ? 'des cas' : 'des étapes'}</span><span>Délai final : <b>${p.fin ? esc(fdl(p.fin, { day: 'numeric', month: 'short', year: 'numeric' })) : '—'}</b></span></div>
-      <div class="meta"><span>${b ? '<b>' + b.termines + '/' + b.cas + '</b> cas · CDC ' + b.stages[0] + ' · tests ' + b.stages[3] : 'Prochaine étape : ' + (n ? esc(n.t) + ' (' + esc(S.fd(n.d)) + ')' : 'aucune')}</span></div>
-      <div class="meta"><span>${(p.reunions || []).length} réunion(s)</span><span>${(p.pj || []).length} pièce(s) jointe(s)</span></div></button>`;
+      <div class="meta"><span>${b ? '<b>' + b.termines + '/' + b.cas + '</b> cas' + (b.reportes ? ' · ' + b.reportes + ' mis de côté' : '') + ' · CDC ' + b.stages[0] + ' · tests ' + b.stages[3] : 'Prochaine étape : ' + (n ? esc(n.t) + ' (' + esc(S.fd(n.d)) + ')' : 'aucune')}</span></div>
+      <div class="meta"><span>${(p.reunions || []).length} réunion(s)</span><span>${(p.pj || []).length} pièce(s) jointe(s)</span></div>
+      </button>${acts}</article>`;
   }).join('');
   const arch = P.filter(p => p.archive).length;
   app.innerHTML = `<div class="kpis"><div class="kpi"><b>${act}</b><span>projets actifs</span></div><div class="kpi"><b>${wk}</b><span>étapes dans les 7 jours</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi gold"><b>${nf ? esc(S.fd(nf.fin)) : '—'}</b><span>prochain délai final${nf ? ' · ' + esc(nf.titre) : ''}</span></div></div>
@@ -610,7 +622,29 @@ $('modal').addEventListener('submit', async e => {
   if (e.target.id === 'pwf') { try { await call('POST', '/api/password', { current: $('pc').value, next: $('pn').value }); $('modal').innerHTML = ''; toast('Mot de passe modifié.'); } catch (err) { $('perr').textContent = err.message; } }
   if (e.target.id === 'pwr') { try { await call('PUT', '/api/users/' + e.target.dataset.id, { password: $('rpw').value }); $('modal').innerHTML = ''; toast('Mot de passe provisoire enregistré.'); } catch (err) { $('perr').textContent = err.message; } }
 });
+async function removeProject(id) {
+  await saving;
+  try {
+    await store.remove(id);
+    P = P.filter(x => x.id !== id);
+    if (dashId === id) { dashId = null; view = 'vue'; }
+    if (openId === id) { openId = null; $('ov').classList.remove('on'); }
+    confirmDel = null;
+    toast('Projet supprimé.');
+    render();
+  } catch (err) { toast(err.message); }
+}
 app.addEventListener('click', async e => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = act.dataset.id, k = act.dataset.act;
+    if (k === 'del') { confirmDel = id; render(); return; }
+    if (k === 'del-no') { confirmDel = null; render(); return; }
+    if (k === 'del-yes') { await removeProject(id); return; }
+    if (k === 'edit') { dashId = id; view = 'dash'; openId = id; confirmDel = null; render(); return; }
+    if (k === 'custom') { dashId = id; view = 'dash'; openId = null; confirmDel = null; if (window.Dashboard && window.Dashboard.arm) window.Dashboard.arm('custom'); render(); return; }
+    return;
+  }
   if (e.target.closest('[data-d]') && window.Dashboard) { window.Dashboard.onClick(e); return; }
   const o = e.target.closest('[data-o]'); if (o) { dashId = o.dataset.o; view = 'dash'; openId = null; render(); return; }
   const id = e.target.id;
@@ -669,7 +703,7 @@ pan.addEventListener('click', async e => {
   if (t.id === 'arc') upd(p => p.archive = !p.archive);
   if (t.id === 'dl') {
     if (!d.sure) { d.sure = 1; t.textContent = 'Confirmer : suppression définitive'; return; }
-    await saving; try { await store.remove(openId); P = P.filter(x => x.id !== openId); toast('Projet supprimé.'); close(); } catch (err) { toast(err.message); }
+    await removeProject(openId);
   }
 });
 pan.addEventListener('keydown', e => { if (e.key === 'Enter' && ['na', 'ne'].includes(e.target.id)) { e.preventDefault(); $(e.target.id === 'na' ? 'aa' : 'ae').click(); } });
@@ -686,7 +720,9 @@ window.SUIVI_UI = {
   openFiche() { openId = dashId; render(); },
   upd(f) { if (dashId) updId(dashId, f); },
   render() { render(); },
-  modal(html) { $('modal').innerHTML = html; }
+  modal(html) { $('modal').innerHTML = html; },
+  colors: () => COLS,
+  removeProject() { if (dashId && ME.role === 'admin') removeProject(dashId); }
 };
 boot();
 }

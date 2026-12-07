@@ -145,5 +145,53 @@
     return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, summarize, buildCSV, binderStats };
+  /* Document de synthèse (PDF) : mêmes règles de date que le brief. */
+  function synthesePole(projects, today) {
+    const L = (projects || []).filter(p => !p.archive);
+    const all = L.flatMap(p => (p.etapes || []).map(e => Object.assign({}, e, { p })));
+    const late = all.filter(e => !e.ok && days(e.d, today) < 0).sort((a, b) => (a.d < b.d ? -1 : 1));
+    const due = all.filter(e => !e.ok && days(e.d, today) >= 0 && days(e.d, today) <= 7).sort((a, b) => (a.d < b.d ? -1 : 1));
+    const doneRecently = all.filter(e => e.ok && e.doneAt && days(e.doneAt, today) >= -1 && days(e.doneAt, today) <= 0);
+    const fins = L.filter(p => p.fin && days(p.fin, today) >= 0 && days(p.fin, today) <= 30).sort((a, b) => (a.fin < b.fin ? -1 : 1));
+    const meet = L.flatMap(p => (p.reunions || []).filter(r => r.d && days(r.d, today) >= -1 && days(r.d, today) <= 0).map(r => Object.assign({}, r, { p })));
+    const en = L.filter(p => ['run', 'soon', 'late', 'todo'].includes(status(p, today).key));
+    const blocs = [{ k: 'p', t: `${en.length} projet(s) en cours · ${late.length} étape(s) en retard · ${due.length} étape(s) dans les 7 jours` }];
+    const section = (titre, rows) => {
+      blocs.push({ k: 'h', t: titre });
+      (rows.length ? rows : ['Rien à signaler.']).forEach(t => blocs.push({ k: 'li', t }));
+    };
+    section('En retard', late.map(e => `${e.p.titre} : ${e.t} (prévu le ${fd(e.d)}, ${e.p.resp || '?'})`));
+    section('À venir dans les 7 jours', due.map(e => `${fdj(e.d)} · ${e.p.titre} : ${e.t} (${e.p.resp || '?'})`));
+    section('Terminé depuis hier', doneRecently.map(e => `${e.p.titre} : ${e.t}`));
+    section('Délais finaux sous 30 jours', fins.map(p => `${p.titre} : ${fd(p.fin)} (${progress(p)} %)`));
+    section('Réunions d’hier et d’aujourd’hui', meet.map(r => `${r.p.titre} : ${r.titre}${r.resume ? ' — ' + r.resume.split('\n')[0] : ''}`));
+    section('Projets en cours', en.sort((a, b) => ((a.fin || '9') < (b.fin || '9') ? -1 : 1)).map(p => {
+      const n = nextStep(p);
+      const b = binderStats(p);
+      const extra = b ? `, ${b.termines}/${b.cas} cas (CDC ${b.stages[0]}, procédures ${b.stages[1]}, code ${b.stages[2]}, tests ${b.stages[3]}${b.reportes ? `, ${b.reportes} mis de côté` : ''})` : '';
+      return `${p.titre} — ${status(p, today).label}, ${progress(p)} %${extra}, prochaine étape : ${n ? n.t + ' (' + fd(n.d) + ')' : 'aucune'}`;
+    }));
+    return { titre: 'Synthèse des projets', sousTitre: 'Pôle retraite · ' + fdj(today), blocs };
+  }
+
+  function syntheseProjet(p, today) {
+    const b = binderStats(p);
+    const n = nextStep(p);
+    const etapes = (p.etapes || []).slice().sort((a, c) => (a.d < c.d ? -1 : 1));
+    const blocs = [
+      { k: 'p', t: `Responsable : ${p.resp || '—'} · membres : ${(p.membres || []).join(', ') || '—'}` },
+      { k: 'p', t: `Statut : ${status(p, today).label} · avancement ${progress(p)} %${p.fin ? ' · délai final ' + fd(p.fin) : ''}` }
+    ];
+    if (p.desc) blocs.push({ k: 'p', t: p.desc });
+    blocs.push({ k: 'h', t: 'Étapes' });
+    (etapes.length ? etapes.map(e => `${e.ok ? 'Faite' : (days(e.d, today) < 0 ? 'En retard' : 'Ouverte')} · ${e.t} · ${fd(e.d)}`) : ['Aucune.']).forEach(t => blocs.push({ k: 'li', t }));
+    blocs.push({ k: 'h', t: 'Attendus' });
+    ((p.attendus || []).length ? p.attendus.map(a => `${a.ok ? 'Livré' : 'Ouvert'} · ${a.t}`) : ['Aucun.']).forEach(t => blocs.push({ k: 'li', t }));
+    if (b) blocs.push({ k: 'p', t: `Classeur : ${b.termines}/${b.cas} cas terminés · CDC ${b.stages[0]} · procédures ${b.stages[1]} · code ${b.stages[2]} · tests ${b.stages[3]} · ${b.reportes || 0} mis de côté` });
+    blocs.push({ k: 'p', t: `Prochaine étape : ${n ? n.t + ' (' + fd(n.d) + ')' : 'aucune'}` });
+    blocs.push({ k: 'p', t: `Pièces jointes : ${(p.pj || []).map(f => f.n).join(', ') || 'aucune'}` });
+    return { titre: p.titre || 'Projet', sousTitre: 'Synthèse au ' + fdj(today), blocs };
+  }
+
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, buildCSV, binderStats };
 });

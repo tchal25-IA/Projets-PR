@@ -302,6 +302,7 @@ tr.vcur td{background:var(--bleu)}
 <div id="toast" class="toast" hidden role="status"></div>
 
 <script src="brief.js"></script>
+<script src="pdf.js"></script>
 <script src="demarches.js"></script>
 <script src="dashboard.js"></script>
 <script>
@@ -500,19 +501,21 @@ function cal() {
 }
 
 /* ---------- Brief & export ---------- */
-function briefText() { return S.buildBrief(P.filter(p => !p.archive), synDate || TODAY); }
+function syntheseDoc() { return S.synthesePole(P.filter(p => !p.archive), synDate || TODAY); }
+function syntheseAffichee() {
+  const doc = syntheseDoc();
+  return [doc.titre, doc.sousTitre, ''].concat(doc.blocs.map(b => b.k === 'h' ? '\n' + b.t : b.k === 'li' ? '• ' + b.t : b.t)).join('\n');
+}
 function brief() {
   if (!synDate) synDate = TODAY;
   app.innerHTML = `<div class="slack"><div><div class="sec"><h2>Synthèse au ${esc(fdl(synDate, { day: 'numeric', month: 'long', year: 'numeric' }))}</h2><small>${slackOn ? 'le brief Slack part chaque jour ouvré à ' + esc(briefTime) : demo ? 'aperçu de démonstration' : 'envoi Slack non configuré (variable SLACK_WEBHOOK_URL)'}</small></div>
   <div class="sw"><div class="swh"><span># pole-retraite-suivi</span><small>canal privé</small></div><div class="msg"><div class="av"><img src="logo-planifique-blanc.png" alt=""></div><div><div class="who">Suivi Planifique <small>application · ${esc(briefTime)}</small></div><div class="body" id="bt"></div></div></div></div></div>
   <div class="side"><h3>Télécharger la synthèse à date</h3>
   <div><label class="f" for="synDate">Date de la synthèse</label><input type="date" id="synDate" value="${esc(synDate)}"></div>
-  <button class="btn mar" id="cp">Copier la synthèse</button>
-  <button class="btn" id="dltxt">Télécharger la synthèse (.txt)</button>
-  <button class="btn" id="dlcsv">Télécharger le tableau Excel (.csv)</button>
+  <button class="btn mar" id="dlpdf">Télécharger la synthèse (PDF)</button>
   ${ME.role === 'admin' && !demo ? `<button class="btn or" id="sendNow" ${slackOn ? '' : 'disabled'}>Envoyer le brief du jour sur Slack</button>` : ''}
   <p class="note">La date choisie classe les retards, les échéances des 7 jours et les étapes terminées la veille, à partir de l’état enregistré maintenant. Ce n’est pas une photo des jours passés. Chaque projet a aussi son bouton « Synthèse ».</p></div></div>`;
-  $('bt').textContent = briefText();
+  $('bt').textContent = syntheseAffichee();
 }
 function download(name, text, type) {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -710,9 +713,7 @@ app.addEventListener('click', async e => {
   if (id === 'nm') { calM.setMonth(calM.getMonth() + 1); render(); }
   if (id === 'tm') { calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1); render(); }
   if (id === 'reset') { Demo.reset(); refresh(); }
-  if (id === 'cp') navigator.clipboard.writeText(briefText()).then(() => toast('Synthèse copiée.'), () => toast('Copie refusée : sélectionnez le texte.'));
-  if (id === 'dlcsv') download('suivi-projets-' + (synDate || TODAY) + '.csv', S.buildCSV(P.filter(x => !x.archive), synDate || TODAY), 'text/csv;charset=utf-8');
-  if (id === 'dltxt') download('synthese-pole-' + (synDate || TODAY) + '.txt', briefText(), 'text/plain;charset=utf-8');
+  if (id === 'dlpdf') saveBlob('synthese-pole-' + (synDate || TODAY) + '.pdf', new Blob([Pdf.bytes(syntheseDoc())], { type: 'application/pdf' }));
   if (id === 'sendNow') { try { await call('POST', '/api/brief/send'); toast('Brief envoyé sur Slack.'); } catch (err) { toast(err.message); } }
   const pw = e.target.dataset.pw;
   if (pw) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwr" data-id="${esc(pw)}"><h2 style="font-size:22px">Nouveau mot de passe provisoire</h2><input type="text" id="rpw" minlength="10" required aria-label="Mot de passe provisoire"><div class="err" id="perr"></div><div style="display:flex;gap:8px"><button class="btn mar" type="submit">Enregistrer</button><button class="btn" type="button" id="mclose">Annuler</button></div></form></div>`; }
@@ -725,7 +726,7 @@ async function onFileAct(act) {
     if (!p) return;
     const date = synDate || TODAY;
     const slug = p.titre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projet';
-    download('synthese-' + slug + '-' + date + '.txt', S.buildProjet(p, date), 'text/plain;charset=utf-8');
+    saveBlob('synthese-' + slug + '-' + date + '.pdf', new Blob([Pdf.bytes(S.syntheseProjet(p, date))], { type: 'application/pdf' }));
     return;
   }
   if (k === 'pj-prev') return openPreview(act.dataset.pid, act.dataset.id);
@@ -738,7 +739,7 @@ app.addEventListener('change', e => {
   if (e.target.id === 'synDate') {
     if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) synDate = e.target.value;
     const bt = $('bt');
-    if (bt) bt.textContent = briefText();
+    if (bt) bt.textContent = syntheseAffichee();
     const h = document.querySelector('.slack h2');
     if (h) h.textContent = 'Synthèse au ' + fdl(synDate || TODAY, { day: 'numeric', month: 'long', year: 'numeric' });
     return;

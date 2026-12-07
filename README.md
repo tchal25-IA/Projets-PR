@@ -29,11 +29,15 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 
 ---
 
-## 2. Cloner le dépôt et se connecter en local
+## 2. Regarder l’outil sans compte
 
 Le code est sur GitHub : https://github.com/tchal25-IA/Projets-PR
 
-Node.js **v22.13 ou plus** est requis (`node --version`). Aucun `npm install`.
+Pour l’essai, aucun mot de passe n’est nécessaire. Après `npm run dev`, ouvrez http://localhost:3000 et cliquez **Ouvrir sans compte**, ou allez directement sur http://localhost:3000/?demo=1.
+
+La démonstration charge le classeur démarches au 7 décembre 2026 et des projets d’exemple. Ce que vous modifiez reste dans le navigateur. Ce n’est pas encore le site Railway : le déploiement attend votre validation.
+
+Le compte administrateur (`thib@planifique.example` / `Planifique-2026`) ne sert que si vous voulez la base locale du serveur. `npm run dev` crée alors le fichier `.env` (ignoré par Git). Pour repartir de zéro, supprimez le dossier `data/`.
 
 ```bash
 git clone https://github.com/tchal25-IA/Projets-PR.git
@@ -41,17 +45,7 @@ cd Projets-PR
 npm run dev
 ```
 
-Puis ouvrez http://localhost:3000.
-
-| | |
-|---|---|
-| E-mail | `thib@planifique.example` |
-| Mot de passe | `Planifique-2026` |
-| Rôle | Administrateur |
-
-`npm run dev` crée le fichier `.env` au premier lancement (secret de session propre à votre machine, compte ci-dessus). Ce fichier et le dossier `data/` restent sur votre ordinateur : Git les ignore. Le compte n'est créé qu'une fois, au premier démarrage de la base. Pour repartir de zéro, arrêtez le serveur et supprimez le dossier `data/`.
-
-Dans Cursor : **File → Open Folder…**, choisissez le dossier cloné, puis **Terminal → New Terminal** et `npm run dev`.
+Node.js **v22.13 ou plus** est requis. Aucun `npm install`.
 
 ---
 

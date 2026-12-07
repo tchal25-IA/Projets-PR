@@ -1,7 +1,7 @@
 # Suivi des projets · Pôle retraite (Planifique)
 
 Outil interne de suivi des projets du pôle retraite (PR), à la charte Planifique.
-La page d’accueil est le tableau de bord du pôle : feuille de route, calendrier, fiches projet (attendus, étapes et délais, comptes rendus de réunion, pièces jointes), export Excel (CSV) et **brief quotidien envoyé sur Slack à 7h30 du lundi au vendredi**.
+La page d’accueil est le tableau de bord du pôle : feuille de route, calendrier, fiches projet (attendus, étapes et délais, comptes rendus de réunion, pièces jointes), synthèse PDF et **brief quotidien envoyé sur Slack à 7h30 du lundi au vendredi**.
 
 Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compléter (notes, listes de suivi). Le projet **Classeur démarches** y ajoute les versions de la reprise et l’arborescence thèmes / sous-thèmes / cas, avec les quatre étapes cahier des charges, procédures, code et tests. L’état importé est celui du **7 décembre 2026** (84 cas, dont 37 terminés).
 
@@ -17,7 +17,8 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 |---|---|
 | `server.js` | Serveur : API, comptes, pièces jointes, envoi Slack planifié |
 | `public/index.html` | Interface (charte Planifique). Sans serveur, elle s'ouvre en **mode démonstration** |
-| `public/brief.js` | Règles partagées : statuts, brief Slack, export CSV, résumé des réunions |
+| `public/brief.js` | Règles partagées : statuts, brief Slack, texte de la synthèse, résumé des réunions |
+| `public/pdf.js` | Génération du PDF de synthèse |
 | `public/demarches.js` | Classeur démarches : thèmes, cas, versions, nettoyage des données |
 | `public/dashboard.js` | Tableau de bord personnalisable de chaque projet |
 | `public/classeur.json` | Arborescence et cases du classeur au 7 décembre 2026 |
@@ -29,11 +30,15 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 
 ---
 
-## 2. Cloner le dépôt et se connecter en local
+## 2. Regarder l’outil sans compte
 
 Le code est sur GitHub : https://github.com/tchal25-IA/Projets-PR
 
-Node.js **v22.13 ou plus** est requis (`node --version`). Aucun `npm install`.
+Pour l’essai, aucun mot de passe n’est nécessaire. Après `npm run dev`, ouvrez http://localhost:3000 et cliquez **Ouvrir sans compte**, ou allez directement sur http://localhost:3000/?demo=1.
+
+La démonstration charge le classeur démarches au 7 décembre 2026 et des projets d’exemple. Ce que vous modifiez reste dans le navigateur. Ce n’est pas encore le site Railway : le déploiement attend votre validation.
+
+Le compte administrateur (`thib@planifique.example` / `Planifique-2026`) ne sert que si vous voulez la base locale du serveur. `npm run dev` crée alors le fichier `.env` (ignoré par Git). Pour repartir de zéro, supprimez le dossier `data/`.
 
 ```bash
 git clone https://github.com/tchal25-IA/Projets-PR.git
@@ -41,17 +46,7 @@ cd Projets-PR
 npm run dev
 ```
 
-Puis ouvrez http://localhost:3000.
-
-| | |
-|---|---|
-| E-mail | `thib@planifique.example` |
-| Mot de passe | `Planifique-2026` |
-| Rôle | Administrateur |
-
-`npm run dev` crée le fichier `.env` au premier lancement (secret de session propre à votre machine, compte ci-dessus). Ce fichier et le dossier `data/` restent sur votre ordinateur : Git les ignore. Le compte n'est créé qu'une fois, au premier démarrage de la base. Pour repartir de zéro, arrêtez le serveur et supprimez le dossier `data/`.
-
-Dans Cursor : **File → Open Folder…**, choisissez le dossier cloné, puis **Terminal → New Terminal** et `npm run dev`.
+Node.js **v22.13 ou plus** est requis. Aucun `npm install`.
 
 ---
 
@@ -115,7 +110,7 @@ Selon les réglages de votre espace Slack, l'installation de l'app peut demander
 Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` (pièces jointes).
 
 - Activez les **sauvegardes du volume** dans Railway (**Volume → Backups**), avec une fréquence quotidienne.
-- L'export CSV (onglet **Brief & export**) donne en plus une copie lisible dans Excel.
+- L'onglet **Brief & export** télécharge la synthèse du pôle en PDF à la date choisie. Le bouton **Synthèse** d'un projet fait de même pour ce projet. La date classe les échéances à partir de l'état enregistré maintenant.
 
 ---
 
@@ -123,8 +118,8 @@ Toutes les données sont dans le volume `/data` : `suivi.db` (base) et `files/` 
 
 Depuis la vue globale, un clic sur un projet ouvre son tableau de bord.
 
-- **Personnaliser** réordonne les blocs, en masque, et permet d’ajouter une note libre ou une liste de suivi (colonnes au choix, par exemple Fait, ou CDC / Procédures / Code / Tests).
-- La **fiche** (réunion, pièces jointes, accès des invités, archivage) reste accessible depuis le bouton « Fiche, réunions, pièces jointes ».
+- **Modifier** ouvre la fiche : titre, description, responsable, membres, délai, couleur, étapes, réunions et pièces jointes. **Aperçu** ouvre une image, un PDF ou un texte ; les autres formats se téléchargent. **Personnaliser** réordonne les blocs, en masque, change la couleur, et permet d’ajouter une note ou une liste de suivi. **Supprimer** retire le projet (administrateur), après confirmation. **Synthèse** télécharge le PDF du projet, à la date choisie dans l’onglet Brief & export.
+- Ces trois actions sont aussi sur chaque carte de la vue globale.
 
 ### Classeur démarches
 
@@ -133,10 +128,10 @@ Le projet est créé au premier démarrage. Son tableau de bord reprend la repri
 - **Synthèse** : 84 cas, cases cochées par étape (CDC 59, procédures 57, code 54, tests 37, 37 cas terminés au 7 décembre 2026).
 - **Versions** : « Reprise 1 » est l’instantané importé. « Enregistrer la version courante » en fige une nouvelle. « Consulter » est en lecture seule. « Reprendre » recopie un instantané dans la version courante.
 - **Thèmes et sous-thèmes** : Résident FR, Résident CH, Résident CH → FR, puis le détail par thème.
-- **Cas par thème** : coches CDC, Procédures, Code, Tests. « Organiser les thèmes » ajoute, renomme, réordonne ou retire un thème, un sous-thème ou un cas.
+- **Cas par thème** : coches CDC, Procédures, Code, Tests. La liste **Suite** met un cas de côté sans effacer les coches : Pour plus tard, En pause, En attente ou Écarté. Le filtre du même nom les retrouve. « Organiser les thèmes » ajoute, renomme, réordonne ou retire un thème, un sous-thème ou un cas.
 - **Cas encore ouverts** et **ajustements ouverts** (au départ : ayant droit CMU, demande « sommaire » et question « procédures »).
 
-Les cases modifiées sont enregistrées avec le projet. Le brief Slack et l’export CSV incluent l’avancement des cas.
+Les cases modifiées sont enregistrées avec le projet. Le brief Slack et la synthèse PDF incluent l’avancement des cas.
 
 ## 8. Sécurité : ce qui est en place et ce qui reste à valider avec l'IT
 

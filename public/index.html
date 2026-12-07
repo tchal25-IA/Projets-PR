@@ -77,6 +77,8 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 56px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:10px;width:100%;border-top:4px solid var(--c)}
 .card:hover{border-color:var(--filet);box-shadow:0 4px 18px rgba(36,41,86,.08)}
+.card-open{border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:10px;color:inherit;width:100%}
+.card-acts{display:flex;gap:8px;flex-wrap:wrap}
 .card h3{font-size:19px}
 .card p{margin:0;color:var(--mut);font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--soft)}
@@ -170,6 +172,11 @@ tbody tr:nth-child(even){background:var(--bleu2)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--marine);color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;z-index:40;box-shadow:0 6px 24px rgba(0,0,0,.2);border-left:4px solid var(--or);max-width:calc(100% - 32px)}
 .modal{position:fixed;inset:0;background:rgba(29,32,68,.45);display:grid;place-items:center;z-index:30;padding:16px}
 .mbox{background:#fff;border-radius:14px;padding:22px;width:min(420px,100%);display:grid;gap:12px}
+.mbox.wide{width:min(880px,100%)}
+.pv{width:100%;max-height:70vh;overflow:auto;background:var(--bleu2);border-radius:10px}
+.pv img,.pv iframe{display:block;width:100%;max-height:70vh;border:0;background:#fff}
+.pv pre{white-space:pre-wrap;margin:0;padding:12px;font:14px/1.45 var(--sans)}
+.pjbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 footer{max-width:1280px;margin:0 auto;padding:18px max(4vw,16px) 28px;border-top:1px solid var(--line);font-size:13px;color:#9A9490;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:760px){.slack{grid-template-columns:minmax(0,1fr)}.brand .sep,.brand .kick{display:none}}
 @media(max-width:640px){.tlh,.tr{grid-template-columns:minmax(0,1fr)}.tlh>span:first-child{display:none}.tr{gap:4px}.day{min-height:56px;padding:4px}.ev{font-size:0;height:7px;padding:0;border-left:0;background:var(--c);margin-top:3px}.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .btn{grid-column:1/-1}.agenda .it{grid-template-columns:6.5em minmax(0,1fr)}.agenda .it .pill{display:none}.brand img{height:38px}}
@@ -221,6 +228,11 @@ footer{max-width:1280px;margin:0 auto;padding:18px max(4vw,16px) 28px;border-top
 .db-bar i{display:block;height:100%}
 .db-bar .ok{background:var(--ok)}
 .db-bar .wip{background:var(--or)}
+.db-bar .later{background:var(--filet)}
+.db-suite{width:auto;max-width:11.5em;font-size:13.5px;padding:6px 8px}
+.db-colors{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.swatch{width:28px;height:28px;min-height:28px;border-radius:50%;border:2px solid #fff;outline:1px solid var(--filet);padding:0}
+.swatch[aria-pressed=true]{outline:2px solid var(--marine)}
 .db-kids{padding:0 12px 10px}
 .db-h3{font-size:18px;margin:14px 0 8px}
 .db-path{font-size:13px;color:var(--soft);margin-top:10px}
@@ -259,6 +271,8 @@ tr.vcur td{background:var(--bleu)}
       <div class="err" id="lerr" role="alert"></div>
       <button class="btn mar" type="submit">Se connecter</button>
     </form>
+    <button class="btn ghost" type="button" id="demoGo" style="width:100%;margin-top:14px">Ouvrir sans compte</button>
+    <p class="note" style="color:#C9D0E6;margin-top:10px">Pour regarder et ajuster. Les changements restent dans ce navigateur, pas dans la base du serveur.</p>
   </div>
 </div>
 
@@ -288,6 +302,7 @@ tr.vcur td{background:var(--bleu)}
 <div id="toast" class="toast" hidden role="status"></div>
 
 <script src="brief.js"></script>
+<script src="pdf.js"></script>
 <script src="demarches.js"></script>
 <script src="dashboard.js"></script>
 <script>
@@ -338,6 +353,7 @@ function seed() {
   ].map(p => Object.assign(p, { rev: 1 }));
 }
 let demoStore;
+const demoBlobs = new Map();
 const Demo = {
   load() { try { demoStore = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { demoStore = null; } if (!demoStore || !Array.isArray(demoStore.p)) demoStore = { p: seed() }; },
   save() { try { localStorage.setItem(KEY, JSON.stringify(demoStore)); } catch (e) {} },
@@ -345,10 +361,10 @@ const Demo = {
   async create(d) { const p = Object.assign({ pj: [], acces: [] }, d, { id: nid(), rev: 1 }); demoStore.p.unshift(p); this.save(); return p; },
   async update(p) { const i = demoStore.p.findIndex(x => x.id === p.id); const n = Object.assign({}, p, { rev: p.rev + 1 }); demoStore.p[i] = n; this.save(); return JSON.parse(JSON.stringify(n)); },
   async remove(id) { demoStore.p = demoStore.p.filter(x => x.id !== id); this.save(); },
-  async upload(id, file) { const p = demoStore.p.find(x => x.id === id); p.pj.push({ id: nid(), n: file.name, s: file.size, at: TODAY }); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
-  async delFile(pid, fid) { const p = demoStore.p.find(x => x.id === pid); p.pj = p.pj.filter(f => f.id !== fid); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
+  async upload(id, file) { const p = demoStore.p.find(x => x.id === id); const fid = nid(); demoBlobs.set(fid, file); p.pj.push({ id: fid, n: file.name, s: file.size, at: TODAY, mime: file.type || '' }); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
+  async delFile(pid, fid) { const p = demoStore.p.find(x => x.id === pid); p.pj = p.pj.filter(f => f.id !== fid); demoBlobs.delete(fid); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
   async users() { return [{ id: 'u1', name: 'Thib', email: 'thib@planifique.example', role: 'admin', active: 1 }, { id: 'u2', name: 'Responsable', email: 'responsable@planifique.example', role: 'membre', active: 1 }, { id: 'u3', name: 'Sofia', email: 'sofia@planifique.example', role: 'invite', active: 1 }]; },
-  reset() { demoStore = { p: seed() }; this.save(); }
+  reset() { demoStore = { p: seed() }; demoBlobs.clear(); this.save(); }
 };
 async function call(method, url, body, headers) {
   const r = await fetch(url, { method, credentials: 'same-origin', headers: Object.assign({ 'X-Suivi': '1' }, body && !(body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}, headers), body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
@@ -368,39 +384,51 @@ const Api = {
 };
 
 let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
-let view = 'vue', mine = true, calM, openId = null, dashId = null;
+let view = 'vue', mine = true, calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
 
+async function enterDemo() {
+  demo = true; store = Demo;
+  try { const r = await fetch('classeur.json'); if (r.ok) window.CLASSEUR = await r.json(); } catch (e) {}
+  Demo.load();
+  ME = { id: 'u1', name: 'Thib', role: 'admin', email: 'thib@planifique.example' };
+  calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
+  $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = false;
+  $('demoBar').textContent = window.CLASSEUR
+    ? 'Démonstration sans compte : enregistrée dans ce navigateur. Le classeur démarches reprend l’état du 7 décembre 2026 ; les autres projets sont des exemples.'
+    : 'Démonstration sans compte : données fictives, enregistrées uniquement dans ce navigateur.';
+  $('acct').textContent = ME.name + ' ▾';
+  $('tabTeam').hidden = false;
+  $('newP').hidden = false;
+  await refresh();
+}
 async function boot() {
+  if (new URLSearchParams(location.search).get('demo') === '1') return enterDemo();
   let me = null;
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
     if (r.status === 401) return showLogin();
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) me = await r.json();
   } catch (e) {}
-  if (me && me.user) { ME = me.user; TODAY = me.today || TODAY; slackOn = me.slack; briefTime = me.briefTime || briefTime; }
-  else {
-    demo = true; store = Demo;
-    try { const r = await fetch('classeur.json'); if (r.ok) window.CLASSEUR = await r.json(); } catch (e) {}
-    Demo.load();
-    ME = { id: 'u1', name: 'Thib', role: 'admin', email: 'thib@planifique.example' };
+  if (me && me.user) {
+    ME = me.user; TODAY = me.today || TODAY; slackOn = me.slack; briefTime = me.briefTime || briefTime;
+    calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
+    $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = true;
+    $('acct').textContent = ME.name + ' ▾';
+    $('tabTeam').hidden = ME.role !== 'admin';
+    $('newP').hidden = ME.role === 'invite';
+    if (ME.role === 'invite') { mine = false; $('fMe').parentElement.hidden = true; }
+    await refresh();
+    setInterval(() => { if (!openId && document.visibilityState === 'visible') refresh(); }, 60000);
+    return;
   }
-  calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
-  $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = !demo;
-  if (demo) $('demoBar').textContent = window.CLASSEUR
-    ? 'Mode démonstration : enregistré dans ce navigateur. Le classeur démarches reprend l’état du 7 décembre 2026 ; les autres projets sont des exemples.'
-    : 'Mode démonstration : données fictives, enregistrées uniquement dans ce navigateur.';
-  $('acct').textContent = ME.name + ' ▾';
-  $('tabTeam').hidden = ME.role !== 'admin';
-  $('newP').hidden = ME.role === 'invite';
-  if (ME.role === 'invite') { mine = false; $('fMe').parentElement.hidden = true; }
-  await refresh();
-  if (!demo) setInterval(() => { if (!openId && document.visibilityState === 'visible') refresh(); }, 60000);
+  return enterDemo();
 }
 async function refresh() {
   try { P = await store.list(); USERS = await store.users().catch(() => []); } catch (e) { toast(e.message); }
   render();
 }
-function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; $('lemail').focus(); }
+function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('lemail') && $('lemail').focus) $('lemail').focus(); }
+$('demoGo').addEventListener('click', () => enterDemo());
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent = '';
   try { await call('POST', '/api/login', { email: $('lemail').value, password: $('lpass').value }); $('lpass').value = ''; boot(); }
@@ -434,13 +462,18 @@ function vue() {
   }).join('');
   const cards = L.map(p => {
     const s = st(p), n = S.nextStep(p), b = S.binderStats(p);
-    return `<button class="card" data-o="${esc(p.id)}" style="--c:${col(p)}">
+    const acts = ME.role === 'invite' ? '' : confirmDel === p.id
+      ? `<div class="card-acts"><button type="button" class="btn sm danger" data-act="del-yes" data-id="${esc(p.id)}">Confirmer la suppression</button><button type="button" class="btn sm" data-act="del-no" data-id="${esc(p.id)}">Annuler</button></div>`
+      : `<div class="card-acts"><button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">Modifier</button><button type="button" class="btn sm" data-act="custom" data-id="${esc(p.id)}">Personnaliser</button>${ME.role === 'admin' ? `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">Supprimer</button>` : ''}</div>`;
+    return `<article class="card" style="--c:${col(p)}">
+      <button type="button" class="card-open" data-o="${esc(p.id)}">
       <div class="meta"><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
       <h3>${esc(p.titre)}</h3><p>${esc(p.desc)}</p>
       <div class="prog" aria-label="Avancement ${S.progress(p)} %"><i style="width:${S.progress(p)}%"></i></div>
       <div class="meta"><span><b>${S.progress(p)} %</b> ${b ? 'des cas' : 'des étapes'}</span><span>Délai final : <b>${p.fin ? esc(fdl(p.fin, { day: 'numeric', month: 'short', year: 'numeric' })) : '—'}</b></span></div>
-      <div class="meta"><span>${b ? '<b>' + b.termines + '/' + b.cas + '</b> cas · CDC ' + b.stages[0] + ' · tests ' + b.stages[3] : 'Prochaine étape : ' + (n ? esc(n.t) + ' (' + esc(S.fd(n.d)) + ')' : 'aucune')}</span></div>
-      <div class="meta"><span>${(p.reunions || []).length} réunion(s)</span><span>${(p.pj || []).length} pièce(s) jointe(s)</span></div></button>`;
+      <div class="meta"><span>${b ? '<b>' + b.termines + '/' + b.cas + '</b> cas' + (b.reportes ? ' · ' + b.reportes + ' mis de côté' : '') + ' · CDC ' + b.stages[0] + ' · tests ' + b.stages[3] : 'Prochaine étape : ' + (n ? esc(n.t) + ' (' + esc(S.fd(n.d)) + ')' : 'aucune')}</span></div>
+      <div class="meta"><span>${(p.reunions || []).length} réunion(s)</span><span>${(p.pj || []).length} pièce(s) jointe(s)</span></div>
+      </button>${acts}</article>`;
   }).join('');
   const arch = P.filter(p => p.archive).length;
   app.innerHTML = `<div class="kpis"><div class="kpi"><b>${act}</b><span>projets actifs</span></div><div class="kpi"><b>${wk}</b><span>étapes dans les 7 jours</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi gold"><b>${nf ? esc(S.fd(nf.fin)) : '—'}</b><span>prochain délai final${nf ? ' · ' + esc(nf.titre) : ''}</span></div></div>
@@ -468,23 +501,74 @@ function cal() {
 }
 
 /* ---------- Brief & export ---------- */
-function briefText() { return S.buildBrief(P.filter(p => !p.archive), TODAY); }
+function syntheseDoc() { return S.synthesePole(P.filter(p => !p.archive), synDate || TODAY); }
+function syntheseAffichee() {
+  const doc = syntheseDoc();
+  return [doc.titre, doc.sousTitre, ''].concat(doc.blocs.map(b => b.k === 'h' ? '\n' + b.t : b.k === 'li' ? '• ' + b.t : b.t)).join('\n');
+}
 function brief() {
-  app.innerHTML = `<div class="slack"><div><div class="sec"><h2>Brief du jour</h2><small>${slackOn ? 'envoyé automatiquement sur Slack chaque jour ouvré à ' + esc(briefTime) : demo ? 'aperçu de démonstration' : 'envoi Slack non configuré (variable SLACK_WEBHOOK_URL)'}</small></div>
+  if (!synDate) synDate = TODAY;
+  app.innerHTML = `<div class="slack"><div><div class="sec"><h2>Synthèse au ${esc(fdl(synDate, { day: 'numeric', month: 'long', year: 'numeric' }))}</h2><small>${slackOn ? 'le brief Slack part chaque jour ouvré à ' + esc(briefTime) : demo ? 'aperçu de démonstration' : 'envoi Slack non configuré (variable SLACK_WEBHOOK_URL)'}</small></div>
   <div class="sw"><div class="swh"><span># pole-retraite-suivi</span><small>canal privé</small></div><div class="msg"><div class="av"><img src="logo-planifique-blanc.png" alt=""></div><div><div class="who">Suivi Planifique <small>application · ${esc(briefTime)}</small></div><div class="body" id="bt"></div></div></div></div></div>
-  <div class="side"><h3>Exporter ce qui est en cours</h3>
-  <button class="btn mar" id="cp">Copier le brief</button>
-  <button class="btn" id="dlcsv">Télécharger l'export Excel (CSV)</button>
-  <button class="btn" id="dltxt">Télécharger le brief (.txt)</button>
-  ${ME.role === 'admin' && !demo ? `<button class="btn or" id="sendNow" ${slackOn ? '' : 'disabled'}>Envoyer maintenant sur Slack</button>` : ''}
-  <p class="note">Le brief reprend tous les projets non archivés du pôle : retards, étapes des 7 prochains jours, étapes terminées depuis hier, délais finaux sous 30 jours, réunions récentes et état de chaque projet.</p></div></div>`;
-  $('bt').textContent = briefText();
+  <div class="side"><h3>Télécharger la synthèse à date</h3>
+  <div><label class="f" for="synDate">Date de la synthèse</label><input type="date" id="synDate" value="${esc(synDate)}"></div>
+  <button class="btn mar" id="dlpdf">Télécharger la synthèse (PDF)</button>
+  ${ME.role === 'admin' && !demo ? `<button class="btn or" id="sendNow" ${slackOn ? '' : 'disabled'}>Envoyer le brief du jour sur Slack</button>` : ''}
+  <p class="note">La date choisie classe les retards, les échéances des 7 jours et les étapes terminées la veille, à partir de l’état enregistré maintenant. Ce n’est pas une photo des jours passés. Chaque projet a aussi son bouton « Synthèse ».</p></div></div>`;
+  $('bt').textContent = syntheseAffichee();
 }
 function download(name, text, type) {
-  if (!demo && name.endsWith('.csv')) { location.href = '/api/export.csv'; return; }
-  if (demo && window.top !== window.self) { toast('Téléchargement disponible dans la version installée sur Railway. Ici, utilisez « Copier ».'); return; }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   catch (e) { toast('Téléchargement impossible ici : utilisez « Copier ».'); }
+}
+function fileKind(name, mime) {
+  const n = String(name || '').toLowerCase();
+  const m = String(mime || '').toLowerCase();
+  if (/\.(png|jpe?g|gif|webp)$/.test(n) || (m.startsWith('image/') && m !== 'image/svg+xml' && !n.endsWith('.svg'))) return 'image';
+  if (m === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
+  if (m.startsWith('text/') || m === 'application/json' || /\.(txt|csv|md|json|log)$/.test(n)) return 'text';
+  return '';
+}
+async function fileBlob(pid, fid) {
+  const p = P.find(x => x.id === pid);
+  const meta = p && (p.pj || []).find(f => f.id === fid);
+  if (!meta) return null;
+  if (demo) return { meta, blob: demoBlobs.get(fid) || null };
+  const r = await fetch('/api/files/' + encodeURIComponent(fid), { credentials: 'same-origin' });
+  if (!r.ok) throw new Error('Fichier introuvable');
+  return { meta, blob: await r.blob() };
+}
+function saveBlob(name, blob) {
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+  catch (e) { toast('Téléchargement impossible ici.'); }
+}
+function pjHtml(p) {
+  const files = p.pj || [];
+  const rows = files.map(f => `<span class="file"><span>${esc(f.n)}</span> <small class="np">${Math.max(1, Math.round((f.s || 1) / 1024))} Ko</small> <button type="button" class="btn sm" data-act="pj-prev" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Aperçu</button> <button type="button" class="btn sm" data-act="pj-dl" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Télécharger</button></span>`).join('');
+  return `<div class="pjbar">${rows || '<span class="note">Aucune pièce jointe.</span>'} ${ME.role === 'invite' ? '' : `<button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">Ajouter une pièce jointe</button>`}</div>`;
+}
+async function openPreview(pid, fid) {
+  let got;
+  try { got = await fileBlob(pid, fid); } catch (e) { toast(e.message); return; }
+  if (!got) return;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = '';
+  const name = got.meta.n;
+  let body = '<p class="note">Ce fichier d’exemple n’a pas de contenu. Déposez un fichier pour en voir l’aperçu et le télécharger.</p>';
+  if (got.blob) {
+    const kind = fileKind(name, got.blob.type || got.meta.mime);
+    previewUrl = URL.createObjectURL(got.blob);
+    if (kind === 'image') body = `<div class="pv"><img src="${previewUrl}" alt=""></div>`;
+    else if (kind === 'pdf') body = `<div class="pv"><iframe sandbox src="${previewUrl}" title="${esc(name)}"></iframe></div>`;
+    else if (kind === 'text') {
+      const raw = await got.blob.text();
+      body = `<div class="pv"><pre id="pvtext"></pre></div>`;
+      $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox wide"><h2 style="font-size:22px">${esc(name)}</h2>${body}<div style="display:flex;gap:8px"><button type="button" class="btn" data-act="pj-dl" data-id="${esc(fid)}" data-pid="${esc(pid)}">Télécharger</button><button type="button" class="btn" id="mclose">Fermer</button></div></div></div>`;
+      $('pvtext').textContent = raw.slice(0, 100000);
+      return;
+    } else body = '<p class="note">Pas d’aperçu pour ce format (tableur, document Word). Le fichier se télécharge.</p>';
+  }
+  $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox wide"><h2 style="font-size:22px">${esc(name)}</h2>${body}<div style="display:flex;gap:8px"><button type="button" class="btn" data-act="pj-dl" data-id="${esc(fid)}" data-pid="${esc(pid)}">Télécharger</button><button type="button" class="btn" id="mclose">Fermer</button></div></div></div>`;
 }
 
 /* ---------- Équipe (administrateur) ---------- */
@@ -547,7 +631,7 @@ function panel() {
   <details style="margin-top:8px"><summary class="btn sm" style="display:inline-block">+ Rédiger un compte rendu</summary><div style="margin-top:12px;display:grid;gap:10px">
   <div class="two"><div><label class="f" for="rt">Titre</label><input type="text" id="rt" value="Point d'étape"></div><div><label class="f" for="rd">Date</label><input type="date" id="rd" value="${TODAY}"></div><div><label class="f" for="rp">Participants</label><input type="text" id="rp" value="${esc(ME.name)}"></div></div>
   <div><label class="f" for="rn">Notes : une ligne par point, commencez par « Décision : » ou « Action Nom : » pour le résumé</label><textarea id="rn"></textarea></div><div><button class="btn mar" id="ar">Enregistrer la réunion</button></div></div></details></div>
-  <div class="blk"><h3>Pièces jointes <small>${(p.pj || []).length}</small></h3><div class="files">${(p.pj || []).map(f => `<span class="file">${demo ? esc(f.n) : `<a href="/api/files/${esc(f.id)}">${esc(f.n)}</a>`} <small class="np">${Math.max(1, Math.round(f.s / 1024))} Ko</small>${invite ? '' : `<button class="x" data-dp="${esc(f.id)}" aria-label="Retirer">×</button>`}</span>`).join('') || '<p class="empty">Aucune pièce jointe.</p>'}</div>
+  <div class="blk"><h3>Pièces jointes <small>${(p.pj || []).length}</small></h3><div class="files">${(p.pj || []).map(f => `<span class="file"><span>${esc(f.n)}</span> <small class="np">${Math.max(1, Math.round((f.s || 1) / 1024))} Ko</small> <button type="button" class="btn sm" data-act="pj-prev" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Aperçu</button> <button type="button" class="btn sm" data-act="pj-dl" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Télécharger</button>${invite ? '' : `<button class="x" data-dp="${esc(f.id)}" aria-label="Retirer">×</button>`}</span>`).join('') || '<p class="empty">Aucune pièce jointe.</p>'}</div>
   <label class="drop" id="drop" for="fi">Déposez des fichiers ici ou cliquez pour choisir (20 Mo max. par fichier)<input type="file" id="fi" multiple hidden></label>${demo ? '<p class="note">Démonstration : seul le nom du fichier est conservé.</p>' : ''}</div>
   ${invite ? '' : `<div class="blk" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="arc">${p.archive ? 'Désarchiver' : 'Archiver le projet'}</button>${admin ? '<button class="btn danger" id="dl">Supprimer le projet</button>' : ''}</div>`}
   </div>`;
@@ -588,7 +672,9 @@ $('acct').onclick = () => {
   <div style="display:flex;gap:8px">${demo ? '' : '<button class="btn" type="button" id="logout">Se déconnecter</button>'}<button class="btn" type="button" id="mclose">Fermer</button></div></form></div>`;
 };
 $('modal').addEventListener('click', async e => {
-  if (e.target.id === 'mbg' || e.target.id === 'mclose') $('modal').innerHTML = '';
+  const act = e.target.closest('[data-act]');
+  if (act && (act.dataset.act === 'pj-dl' || act.dataset.act === 'pj-prev')) { e.stopPropagation(); await onFileAct(act); return; }
+  if (e.target.id === 'mbg' || e.target.id === 'mclose') { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   if (e.target.id === 'logout') { await call('POST', '/api/logout').catch(() => {}); $('modal').innerHTML = ''; showLogin(); }
 });
 $('modal').addEventListener('submit', async e => {
@@ -596,7 +682,30 @@ $('modal').addEventListener('submit', async e => {
   if (e.target.id === 'pwf') { try { await call('POST', '/api/password', { current: $('pc').value, next: $('pn').value }); $('modal').innerHTML = ''; toast('Mot de passe modifié.'); } catch (err) { $('perr').textContent = err.message; } }
   if (e.target.id === 'pwr') { try { await call('PUT', '/api/users/' + e.target.dataset.id, { password: $('rpw').value }); $('modal').innerHTML = ''; toast('Mot de passe provisoire enregistré.'); } catch (err) { $('perr').textContent = err.message; } }
 });
+async function removeProject(id) {
+  await saving;
+  try {
+    await store.remove(id);
+    P = P.filter(x => x.id !== id);
+    if (dashId === id) { dashId = null; view = 'vue'; }
+    if (openId === id) { openId = null; $('ov').classList.remove('on'); }
+    confirmDel = null;
+    toast('Projet supprimé.');
+    render();
+  } catch (err) { toast(err.message); }
+}
 app.addEventListener('click', async e => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = act.dataset.id, k = act.dataset.act;
+    if (k === 'del') { confirmDel = id; render(); return; }
+    if (k === 'del-no') { confirmDel = null; render(); return; }
+    if (k === 'del-yes') { await removeProject(id); return; }
+    if (k === 'edit') { dashId = id; view = 'dash'; openId = id; confirmDel = null; render(); return; }
+    if (k === 'custom') { dashId = id; view = 'dash'; openId = null; confirmDel = null; if (window.Dashboard && window.Dashboard.arm) window.Dashboard.arm('custom'); render(); return; }
+    if (k === 'pj-prev' || k === 'pj-dl' || k === 'synthese') { await onFileAct(act); return; }
+    return;
+  }
   if (e.target.closest('[data-d]') && window.Dashboard) { window.Dashboard.onClick(e); return; }
   const o = e.target.closest('[data-o]'); if (o) { dashId = o.dataset.o; view = 'dash'; openId = null; render(); return; }
   const id = e.target.id;
@@ -604,15 +713,37 @@ app.addEventListener('click', async e => {
   if (id === 'nm') { calM.setMonth(calM.getMonth() + 1); render(); }
   if (id === 'tm') { calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1); render(); }
   if (id === 'reset') { Demo.reset(); refresh(); }
-  if (id === 'cp') navigator.clipboard.writeText(briefText()).then(() => toast('Brief copié.'), () => toast('Copie refusée : sélectionnez le texte.'));
-  if (id === 'dlcsv') download('suivi-projets-' + TODAY + '.csv', S.buildCSV(P, TODAY), 'text/csv;charset=utf-8');
-  if (id === 'dltxt') download('brief-' + TODAY + '.txt', briefText(), 'text/plain;charset=utf-8');
+  if (id === 'dlpdf') saveBlob('synthese-pole-' + (synDate || TODAY) + '.pdf', new Blob([Pdf.bytes(syntheseDoc())], { type: 'application/pdf' }));
   if (id === 'sendNow') { try { await call('POST', '/api/brief/send'); toast('Brief envoyé sur Slack.'); } catch (err) { toast(err.message); } }
   const pw = e.target.dataset.pw;
   if (pw) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwr" data-id="${esc(pw)}"><h2 style="font-size:22px">Nouveau mot de passe provisoire</h2><input type="text" id="rpw" minlength="10" required aria-label="Mot de passe provisoire"><div class="err" id="perr"></div><div style="display:flex;gap:8px"><button class="btn mar" type="submit">Enregistrer</button><button class="btn" type="button" id="mclose">Annuler</button></div></form></div>`; }
 });
 app.addEventListener('input', e => { if (window.Dashboard && window.Dashboard.onInput(e)) return; });
+async function onFileAct(act) {
+  const k = act.dataset.act;
+  if (k === 'synthese') {
+    const p = P.find(x => x.id === act.dataset.id);
+    if (!p) return;
+    const date = synDate || TODAY;
+    const slug = p.titre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projet';
+    saveBlob('synthese-' + slug + '-' + date + '.pdf', new Blob([Pdf.bytes(S.syntheseProjet(p, date))], { type: 'application/pdf' }));
+    return;
+  }
+  if (k === 'pj-prev') return openPreview(act.dataset.pid, act.dataset.id);
+  let got;
+  try { got = await fileBlob(act.dataset.pid, act.dataset.id); } catch (e) { toast(e.message); return; }
+  if (!got || !got.blob) { toast('Ce fichier d’exemple n’a pas de contenu à télécharger.'); return; }
+  saveBlob(got.meta.n, got.blob);
+}
 app.addEventListener('change', e => {
+  if (e.target.id === 'synDate') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) synDate = e.target.value;
+    const bt = $('bt');
+    if (bt) bt.textContent = syntheseAffichee();
+    const h = document.querySelector('.slack h2');
+    if (h) h.textContent = 'Synthèse au ' + fdl(synDate || TODAY, { day: 'numeric', month: 'long', year: 'numeric' });
+    return;
+  }
   if (window.Dashboard && window.Dashboard.onChange(e)) return;
   const t = e.target; if (t.dataset.role) userAction(t.dataset.role, { role: t.value }); if (t.dataset.act) userAction(t.dataset.act, { active: t.checked });
 });
@@ -623,7 +754,7 @@ app.addEventListener('submit', async e => {
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if ($('modal').innerHTML) $('modal').innerHTML = '';
+  if ($('modal').innerHTML) { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   else if (openId) close();
   else if (view === 'dash') { view = 'vue'; dashId = null; render(); }
 });
@@ -642,6 +773,8 @@ pan.addEventListener('change', e => {
   if (t.id === 'fi') { uploadFiles([...t.files]); t.value = ''; }
 });
 pan.addEventListener('click', async e => {
+  const fileAct = e.target.closest('[data-act]');
+  if (fileAct && (fileAct.dataset.act === 'pj-prev' || fileAct.dataset.act === 'pj-dl')) { await onFileAct(fileAct); return; }
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (t.id === 'cl') return close();
@@ -655,7 +788,7 @@ pan.addEventListener('click', async e => {
   if (t.id === 'arc') upd(p => p.archive = !p.archive);
   if (t.id === 'dl') {
     if (!d.sure) { d.sure = 1; t.textContent = 'Confirmer : suppression définitive'; return; }
-    await saving; try { await store.remove(openId); P = P.filter(x => x.id !== openId); toast('Projet supprimé.'); close(); } catch (err) { toast(err.message); }
+    await removeProject(openId);
   }
 });
 pan.addEventListener('keydown', e => { if (e.key === 'Enter' && ['na', 'ne'].includes(e.target.id)) { e.preventDefault(); $(e.target.id === 'na' ? 'aa' : 'ae').click(); } });
@@ -672,7 +805,10 @@ window.SUIVI_UI = {
   openFiche() { openId = dashId; render(); },
   upd(f) { if (dashId) updId(dashId, f); },
   render() { render(); },
-  modal(html) { $('modal').innerHTML = html; }
+  modal(html) { $('modal').innerHTML = html; },
+  colors: () => COLS,
+  removeProject() { if (dashId && ME.role === 'admin') removeProject(dashId); },
+  pjHtml
 };
 boot();
 }

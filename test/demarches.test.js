@@ -71,12 +71,29 @@ assert.equal(S.progress(p), 44);
 assert.equal(S.status(p, today).key, 'run');
 const brief = S.buildBrief([p], today);
 assert.match(brief, /37\/84 cas/);
+assert.match(S.buildBrief([p], '2026-06-01'), /lun\. 1 juin/);
+assert.match(S.buildProjet(p, today), /Classeur démarches/);
+const Pdf = require('../public/pdf.js');
+const pdf = Buffer.from(Pdf.bytes(S.synthesePole([p], today)));
+assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
+assert.ok(pdf.includes(Buffer.from('37/84')), 'le PDF contient l’avancement du classeur');
+assert.match(S.buildProjet(p, today), /37\/84|cas terminés/);
 assert.match(brief, /Classeur démarches/);
 const csv = S.buildCSV([p], today);
 assert.match(csv, /Capital décès/);
 assert.match(csv, /CDC/);
 const faits = csv.split('\n').filter(l => l.includes('"oui";"oui";"oui";"oui";"oui"')).length;
 assert.equal(faits, 37, 'lignes de cas terminés dans le CSV');
+
+const avantSuite = D.stats(dem);
+D.setSuite(dem, 'n061', 'plus-tard');
+assert.equal(D.stats(dem).reportes, avantSuite.reportes + 1);
+assert.equal(D.stats(dem).enCours, avantSuite.enCours - 1);
+assert.equal(D.stats(dem).aFaire, avantSuite.aFaire);
+assert.equal(D.cleanTableau(projet.tableau).demarches.cards.n061.suite, 'plus-tard');
+D.setSuite(dem, 'n061', 'inconnu');
+assert.equal(D.card(dem.cards, 'n061').suite, '');
+assert.equal(D.stats(dem).enCours, avantSuite.enCours);
 
 const sale = D.cleanTableau({
   blocs: [{ id: 'x', type: 'script', titre: '<b>', on: true }, { type: 'texte', titre: 'Note', corps: 'Bonjour' }],

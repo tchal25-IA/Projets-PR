@@ -13,6 +13,14 @@
     { court: 'Tests', long: 'Tests' }
   ];
   const KINDS = { aj: 'Ajustement', dp: 'Demande particulière', q: 'Question' };
+  const SUITES = [
+    { id: '', label: 'En suivi' },
+    { id: 'plus-tard', label: 'Pour plus tard' },
+    { id: 'pause', label: 'En pause' },
+    { id: 'attente', label: 'En attente' },
+    { id: 'ecarte', label: 'Écarté' }
+  ];
+  const suiteOk = v => SUITES.some(s => s.id === v);
   const BLOC_TYPES = ['synthese', 'attendus', 'etapes', 'reunions', 'versions', 'themes', 'arbre', 'reste', 'ajustements', 'texte', 'liste'];
   const DEM_TYPES = ['versions', 'themes', 'arbre', 'reste', 'ajustements'];
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -74,7 +82,7 @@
   function card(cards, id) {
     const c = (cards && cards[id]) || {};
     const st = [0, 1, 2, 3].map(i => (c.st && Number(c.st[i]) ? 1 : 0));
-    return { st, adj: Array.isArray(c.adj) ? c.adj : [], due: c.due || '', note: c.note || '' };
+    return { st, adj: Array.isArray(c.adj) ? c.adj : [], due: c.due || '', note: c.note || '', suite: suiteOk(c.suite) ? c.suite : '' };
   }
 
   function leafStatus(st) {
@@ -97,6 +105,7 @@
     const stages = [0, 0, 0, 0];
     let termines = 0;
     let enCours = 0;
+    let reportes = 0;
     let ajustementsOuverts = 0;
     const parType = { aj: 0, dp: 0, q: 0 };
     (ids || []).forEach(id => {
@@ -104,6 +113,7 @@
       c.st.forEach((v, i) => { if (v) stages[i]++; });
       const s = leafStatus(c.st);
       if (s === 2) termines++;
+      else if (c.suite) reportes++;
       else if (s === 1) enCours++;
       c.adj.forEach(a => {
         if (a && !a.d) {
@@ -113,7 +123,7 @@
       });
     });
     const cas = (ids || []).length;
-    return { cas, termines, enCours, aFaire: cas - termines - enCours, stages, ajustementsOuverts, parType };
+    return { cas, termines, enCours, reportes, aFaire: cas - termines - enCours - reportes, stages, ajustementsOuverts, parType };
   }
 
   function stats(dem, opt) {
@@ -127,7 +137,7 @@
     const ix = index(dem.nodes);
     return scopedIds(ix, dem.cards, opt).filter(id => {
       const c = card(dem.cards, id);
-      return c.due && leafStatus(c.st) !== 2 && c.due < today;
+      return c.due && !c.suite && leafStatus(c.st) !== 2 && c.due < today;
     }).length;
   }
 
@@ -259,6 +269,10 @@
     ensureCard(dem, id).due = isDate(due) ? due : '';
   }
 
+  function setSuite(dem, id, suite) {
+    ensureCard(dem, id).suite = suiteOk(suite) ? suite : '';
+  }
+
   function figerVersion(dem, label, date, note) {
     if (!Array.isArray(dem.versions)) dem.versions = [];
     if (dem.versions.length >= 12) return { error: 'Douze versions au maximum. Supprimez-en une avant d’en enregistrer une nouvelle.' };
@@ -345,6 +359,7 @@
       })).filter(a => a.t);
       if (adj.length) item.adj = adj;
       if (isDate(c.due)) item.due = c.due;
+      if (suiteOk(c.suite) && c.suite) item.suite = c.suite;
       const note = str(c.note, 2000).trim();
       if (note) item.note = note;
       out[id] = item;
@@ -450,9 +465,9 @@
   }
 
   return {
-    STAGES, KINDS, DEM_TYPES, clone, index, depth, rootOf, pathOf, leavesOf, card, leafStatus,
+    STAGES, KINDS, SUITES, DEM_TYPES, clone, index, depth, rootOf, pathOf, leavesOf, card, leafStatus,
     scopedIds, rollup, stats, retard, diffDem, ensureCard, toggleStage, toggleGroup, addNode,
-    renameNode, setPages, removeNode, moveNode, addAdj, toggleAdj, removeAdj, setNote, setDue,
+    renameNode, setPages, removeNode, moveNode, addAdj, toggleAdj, removeAdj, setNote, setDue, setSuite,
     figerVersion, restaurer, supprimerVersion, blocsDefaut, cleanTableau, projetSeed
   };
 });

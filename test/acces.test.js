@@ -144,6 +144,27 @@ async function enter(pathname) {
     const fresh = await enter(renewedBody.user.lien);
     assert.ok(fresh.includes('suivi_session='));
 
+    const made = await fetch(base + '/api/projects', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: JSON.stringify({ titre: 'Test services', resp: 'Thib', services: ['suivi', 'inconnu', 'demarches'], serviceAutre: 'ne doit pas rester' })
+    });
+    const madeBody = await made.json();
+    assert.equal(made.status, 201);
+    assert.deepEqual(madeBody.project.services, ['suivi', 'demarches']);
+    assert.equal(madeBody.project.serviceAutre, '');
+    madeBody.project.services = ['autre', 'planification'];
+    madeBody.project.serviceAutre = 'Cabinet voisin';
+    const saved = await fetch(base + '/api/projects/' + madeBody.project.id, {
+      method: 'PUT',
+      headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: JSON.stringify(madeBody.project)
+    });
+    const savedBody = await saved.json();
+    assert.equal(saved.status, 200);
+    assert.deepEqual(savedBody.project.services, ['planification', 'autre']);
+    assert.equal(savedBody.project.serviceAutre, 'Cabinet voisin');
+
     console.log('acces.test.js : ok');
   } finally {
     child.kill();

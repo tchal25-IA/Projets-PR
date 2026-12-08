@@ -281,6 +281,7 @@ tr.vcur td{background:var(--bleu)}
       <div class="brand"><img src="logo-planifique-blanc.png" alt="Planifique"><span class="sep"></span><div><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1></div></div>
       <div class="acts">
         <div class="seg" role="group" aria-label="Filtre"><button id="fMe" aria-pressed="true">Mes projets</button><button id="fAll" aria-pressed="false">Tout le pôle</button></div>
+        <div class="seg" role="group" aria-label="Service concerné"><button type="button" data-svc="" aria-pressed="true">Tous</button><button type="button" data-svc="planification">Planification</button><button type="button" data-svc="suivi">Suivi</button><button type="button" data-svc="demarches">Démarches</button><button type="button" data-svc="autre">Autre</button></div>
         <button class="btn or" id="newP">+ Nouveau projet</button>
         <button class="btn ghost sm" id="acct" title="Mon compte"></button>
       </div>
@@ -383,7 +384,7 @@ const Api = {
 };
 
 let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
-let view = 'vue', mine = true, calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
+let view = 'vue', mine = true, svc = '', calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
 
 async function boot() {
   let me = null;
@@ -433,7 +434,14 @@ $('loginForm').addEventListener('submit', async e => {
 
 /* ---------- Calculs ---------- */
 const isMine = p => { const n = (ME.name || '').toLowerCase().split(' ')[0]; return [p.resp].concat(p.membres || []).some(x => (x || '').toLowerCase().split(' ')[0] === n); };
-const list = () => P.filter(p => !p.archive && (!mine || isMine(p)));
+const list = () => P.filter(p => !p.archive && (!mine || isMine(p)) && (!svc || (p.services || []).includes(svc)));
+function svcLine(p) { const t = S.serviceLabels(p); return t.length ? t.join(' · ') : 'Service à préciser'; }
+function svcField(p) {
+  const on = new Set(p.services || []);
+  const boxes = S.SERVICES.map(s => `<label><input type="checkbox" data-svc-pick="${s.id}" ${on.has(s.id) ? 'checked' : ''}> ${esc(s.label)}</label>`).join('');
+  const autre = on.has('autre') ? `<input id="saut" type="text" maxlength="80" value="${esc(p.serviceAutre || '')}" placeholder="Préciser l’autre service" aria-label="Préciser l’autre service">` : '';
+  return `<div style="margin-top:12px"><label class="f">Services concernés</label><div class="chips">${boxes}</div>${autre}</div>`;
+}
 const st = p => S.status(p, TODAY);
 
 /* ---------- Vue globale ---------- */
@@ -451,7 +459,7 @@ function vue() {
     const l = dates.length ? pc(dates[0]) : 0, r = p.fin ? pc(p.fin) : l;
     const bstats = S.binderStats(p);
     const width = Math.max(r - l, bstats && !p.fin ? 28 : 1);
-    return `<div class="tr" data-o="${esc(p.id)}" style="--c:${col(p)}"><div class="nm"><b>${esc(p.titre)}</b><small>${esc(p.resp)} · ${S.progress(p)} %${bstats ? ' · ' + bstats.termines + '/' + bstats.cas + ' cas' : ''} · ${esc(st(p).label)}</small></div>
+    return `<div class="tr" data-o="${esc(p.id)}" style="--c:${col(p)}"><div class="nm"><b>${esc(p.titre)}</b><small>${esc(svcLine(p))} · ${esc(p.resp)} · ${S.progress(p)} %${bstats ? ' · ' + bstats.termines + '/' + bstats.cas + ' cas' : ''} · ${esc(st(p).label)}</small></div>
     <div class="track"><div class="bar0" style="left:${Math.min(l, 70)}%;width:${width}%" title="${bstats ? 'Avancement des cas' : ''}"><i style="width:${S.progress(p)}%"></i></div>
     ${(p.etapes || []).map(e => `<span class="ms ${e.ok ? 'ok' : S.days(e.d, TODAY) < 0 ? 'late' : ''}" style="left:${pc(e.d)}%" title="${esc(e.t)} · ${esc(S.fd(e.d))}"></span>`).join('')}
     ${p.fin ? `<span class="flag" style="left:${pc(p.fin)}%" title="Délai final · ${esc(S.fd(p.fin))}"></span>` : ''}<span class="today" style="left:${pc(TODAY)}%"></span></div></div>`;
@@ -463,7 +471,7 @@ function vue() {
       : `<div class="card-acts"><button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">Modifier</button><button type="button" class="btn sm" data-act="custom" data-id="${esc(p.id)}">Personnaliser</button>${ME.role === 'admin' ? `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">Supprimer</button>` : ''}</div>`;
     return `<article class="card" style="--c:${col(p)}">
       <button type="button" class="card-open" data-o="${esc(p.id)}">
-      <div class="meta"><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
+      <div class="meta"><span class="pill ${ (p.services || []).length ? 's-run' : 's-todo' }">${esc(svcLine(p))}</span><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
       <h3>${esc(p.titre)}</h3><p>${esc(p.desc)}</p>
       <div class="prog" aria-label="Avancement ${S.progress(p)} %"><i style="width:${S.progress(p)}%"></i></div>
       <div class="meta"><span><b>${S.progress(p)} %</b> ${b ? 'des cas' : 'des étapes'}</span><span>Délai final : <b>${p.fin ? esc(fdl(p.fin, { day: 'numeric', month: 'short', year: 'numeric' })) : '—'}</b></span></div>
@@ -475,7 +483,7 @@ function vue() {
   app.innerHTML = `<div class="kpis"><div class="kpi"><b>${act}</b><span>projets actifs</span></div><div class="kpi"><b>${wk}</b><span>étapes dans les 7 jours</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi gold"><b>${nf ? esc(S.fd(nf.fin)) : '—'}</b><span>prochain délai final${nf ? ' · ' + esc(nf.titre) : ''}</span></div></div>
   <div class="sec"><h2>Feuille de route</h2><small>● étape · ▶ délai final · filet or : aujourd'hui</small></div>
   <div class="tl"><div class="tlh"><span>Projet</span><div class="months">${ms}</div></div>${rows || '<p class="empty">Aucun projet pour ce filtre.</p>'}</div>
-  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${arch ? ' · ' + arch + ' archivé(s)' : ''} · cliquez pour ouvrir le tableau de bord</small></div>
+  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${arch ? ' · ' + arch + ' archivé(s)' : ''}${svc ? ' · filtre ' + esc((S.SERVICES.find(s => s.id === svc) || {}).label || '') : ''} · cliquez pour ouvrir le tableau de bord</small></div>
   <div class="cards">${cards || '<p class="empty">Aucun projet. Créez-en un avec « + Nouveau projet ».</p>'}</div>
   ${demo ? '<p class="note" style="margin-top:22px"><button class="btn sm" id="reset">Réinitialiser les données de démonstration</button></p>' : ''}`;
 }
@@ -658,6 +666,7 @@ function panel() {
   <div><label class="f" for="mb">Membres (séparés par des virgules)</label><input type="text" id="mb" value="${esc((p.membres || []).join(', '))}"></div>
   <div><label class="f" for="fn">Délai final</label><input type="date" id="fn" value="${esc(p.fin)}"></div>
   <div><label class="f" for="co">Couleur</label><select id="co">${COLS.map((c, i) => `<option value="${i}" ${(p.couleur || 0) === i ? 'selected' : ''}>${['Marine', 'Or', 'Bleu', 'Or foncé', 'Lavande', 'Ardoise'][i]}</option>`).join('')}</select></div></div>
+  ${svcField(p)}
   <datalist id="ul">${USERS.map(u => `<option value="${esc(u.name)}">`).join('')}</datalist>
   ${admin ? `<div style="margin-top:12px"><label class="f">Invités qui voient ce projet</label><div class="chips">${invites.map(u => `<label><input type="checkbox" data-acc="${esc(u.id)}" ${(p.acces || []).includes(u.id) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('') || '<span class="note">Aucun compte invité (onglet Équipe).</span>'}</div></div>` : ''}</div>
   <div class="blk"><h3>Ce qui est attendu <small>${(p.attendus || []).filter(a => a.ok).length}/${(p.attendus || []).length} livré(s)</small></h3>${(p.attendus || []).map((a, i) => `<div class="chk ${a.ok ? 'done' : ''}"><input type="checkbox" data-a="${i}" ${a.ok ? 'checked' : ''} aria-label="Livré"><span>${esc(a.t)}</span><span></span><button class="x" data-da="${i}" aria-label="Supprimer">×</button></div>`).join('') || '<p class="empty">Aucun livrable défini.</p>'}
@@ -691,6 +700,7 @@ function render() {
   if (view === 'dash' && !P.find(x => x.id === dashId)) { view = 'vue'; dashId = null; }
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
   $('fMe').setAttribute('aria-pressed', mine); $('fAll').setAttribute('aria-pressed', !mine);
+  document.querySelectorAll('[data-svc]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.svc || '') === svc));
   if (view === 'dash' && window.Dashboard) window.Dashboard.render(app);
   else ({ vue, cal, brief, team })[view]();
   $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.name;
@@ -701,6 +711,12 @@ function leaveProject() { flushActive(); view = 'vue'; dashId = null; openId = n
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; render(); } });
 $('fMe').onclick = () => { mine = true; render(); };
 $('fAll').onclick = () => { mine = false; render(); };
+document.querySelector('[aria-label="Service concerné"]').addEventListener('click', e => {
+  const b = e.target.closest('[data-svc]');
+  if (!b) return;
+  svc = b.dataset.svc || '';
+  render();
+});
 $('newP').onclick = async () => {
   try { const p = await store.create({ titre: 'Nouveau projet', resp: ME.name, membres: [], desc: '', attendus: [], etapes: [], reunions: [], fin: off(60), couleur: P.length % COLS.length }); P.unshift(p); dashId = p.id; view = 'dash'; openId = null; render(); setTimeout(() => { const t = $('db-ti'); t && t.select(); }, 60); }
   catch (e) { toast(e.message); }
@@ -824,6 +840,7 @@ pan.addEventListener('input', e => {
   if (t.id === 'ds') upd(p => { p.desc = v; }, { paint: false });
   if (t.id === 'rs') upd(p => { p.resp = v; }, { paint: false });
   if (t.id === 'mb') upd(p => { p.membres = v.split(',').map(s => s.trim()).filter(Boolean); }, { paint: false });
+  if (t.id === 'saut') upd(p => { p.serviceAutre = v; }, { paint: false });
   if (t.id === 'fn') upd(p => { p.fin = v; }, { paint: false });
 });
 pan.addEventListener('change', e => {
@@ -834,6 +851,8 @@ pan.addEventListener('change', e => {
   if (t.id === 'mb') upd(p => p.membres = v.split(',').map(s => s.trim()).filter(Boolean));
   if (t.id === 'fn' && v) upd(p => p.fin = v);
   if (t.id === 'co') upd(p => p.couleur = Number(v));
+  if (t.dataset.svcPick) upd(p => { const set = new Set(p.services || []); t.checked ? set.add(t.dataset.svcPick) : set.delete(t.dataset.svcPick); p.services = S.SERVICES.map(s => s.id).filter(id => set.has(id)); if (!set.has('autre')) p.serviceAutre = ''; });
+  if (t.id === 'saut') upd(p => { p.serviceAutre = v.trim(); });
   if (t.dataset.a) upd(p => p.attendus[+t.dataset.a].ok = t.checked);
   if (t.dataset.e) upd(p => { const x = p.etapes.find(y => y.id === t.dataset.e); x.ok = t.checked; x.doneAt = t.checked ? TODAY : ''; });
   if (t.dataset.acc) upd(p => { const a = new Set(p.acces || []); t.checked ? a.add(t.dataset.acc) : a.delete(t.dataset.acc); p.acces = [...a]; });

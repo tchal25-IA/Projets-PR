@@ -208,6 +208,8 @@ function cleanProject(b, u, prev) {
     membres: (Array.isArray(b.membres) ? b.membres : []).map(x => str(x, 120)).filter(Boolean).slice(0, 30),
     fin: isDate(b.fin) ? b.fin : '',
     couleur: Number.isInteger(b.couleur) ? b.couleur % 12 : 0,
+    services: Suivi.SERVICES.map(s => s.id).filter(id => Array.isArray(b.services) && b.services.map(x => str(x, 40)).includes(id)),
+    serviceAutre: '',
     archive: !!b.archive,
     attendus: (Array.isArray(b.attendus) ? b.attendus : []).slice(0, 100).map(a => ({ t: str(a.t, 500), ok: !!a.ok })),
     etapes: (Array.isArray(b.etapes) ? b.etapes : []).slice(0, 200).filter(e => isDate(e.d)).map(e => ({
@@ -219,6 +221,7 @@ function cleanProject(b, u, prev) {
     })),
     pj: prev ? prev.pj || [] : []
   };
+  p.serviceAutre = p.services.includes('autre') ? str(b.serviceAutre, 80).trim() : '';
   if (b.tableau && typeof b.tableau === 'object') {
     const tableau = Demarches.cleanTableau(b.tableau);
     if (tableau && JSON.stringify(tableau).length <= 1500000) p.tableau = tableau;

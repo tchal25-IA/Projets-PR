@@ -326,12 +326,12 @@ function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; c
 const KEY = 'suivi-pole-retraite-demo-v2';
 function seed() {
   return [
-    { id: 'p1', couleur: 0, titre: 'Lecture automatique des documents (OCR)', resp: 'Thib', membres: ['Responsable', 'Sofia'], fin: off(75), desc: "Extraire automatiquement les champs clés des certificats LPP, extraits AVS et relevés Agirc-Arrco pour alimenter le logiciel sans ressaisie.",
+    { id: 'p1', couleur: 0, titre: 'Lecture automatique des documents (OCR)', resp: 'Thibaud', membres: ['Responsable', 'Sofia'], fin: off(75), desc: "Extraire automatiquement les champs clés des certificats LPP, extraits AVS et relevés Agirc-Arrco pour alimenter le logiciel sans ressaisie.",
       attendus: [{ t: 'Taux de reconnaissance ≥ 95 % sur les certificats LPP', ok: false }, { t: 'Mapping des champs validé par les planificateurs', ok: true }, { t: 'Procédure de contrôle humain documentée', ok: false }],
       etapes: [{ id: 'e1', t: 'Inventaire des types de documents', d: off(-40), ok: true }, { id: 'e2', t: 'Choix de la solution OCR', d: off(-12), ok: true, doneAt: off(-1) }, { id: 'e3', t: 'Test sur 50 dossiers anonymisés', d: off(-3), ok: false }, { id: 'e4', t: 'Validation du mapping avec IT', d: off(5), ok: false }, { id: 'e5', t: 'Mise en production pilote', d: off(55), ok: false }],
-      reunions: [{ id: 'r1', d: off(-1), titre: "Point d'étape OCR", part: 'Thib, Responsable', notes: "Premiers tests : 88 % sur les certificats LPP, 71 % sur les scans de mauvaise qualité.\nDécision : imposer un scan 300 dpi minimum côté accueil.\nAction Thib : relancer le fournisseur sur les tableaux multi-colonnes.\nAction Responsable : valider le budget licence avant le 15.", resume: '' }],
+      reunions: [{ id: 'r1', d: off(-1), titre: "Point d'étape OCR", part: 'Thibaud, Responsable', notes: "Premiers tests : 88 % sur les certificats LPP, 71 % sur les scans de mauvaise qualité.\nDécision : imposer un scan 300 dpi minimum côté accueil.\nAction Thibaud : relancer le fournisseur sur les tableaux multi-colonnes.\nAction Responsable : valider le budget licence avant le 15.", resume: '' }],
       pj: [{ id: 'f1', n: 'Mapping_champs_LPP_v3.xlsx', s: 48211 }, { id: 'f2', n: 'Comparatif_solutions_OCR.pdf', s: 812004 }], acces: [] },
-    { id: 'p2', couleur: 1, titre: 'Transcription des rendez-vous clients', resp: 'Thib', membres: ['Responsable'], fin: off(60), desc: 'Transcrire et résumer les rendez-vous de planification pour produire une note de synthèse client.',
+    { id: 'p2', couleur: 1, titre: 'Transcription des rendez-vous clients', resp: 'Thibaud', membres: ['Responsable'], fin: off(60), desc: 'Transcrire et résumer les rendez-vous de planification pour produire une note de synthèse client.',
       attendus: [{ t: 'Consentement client intégré au parcours', ok: false }, { t: 'Modèle de note de synthèse validé', ok: false }],
       etapes: [{ id: 'e6', t: 'Cadrage juridique (LPD) avec la direction', d: off(-20), ok: true }, { id: 'e7', t: 'Test de 3 outils de transcription', d: off(3), ok: false }, { id: 'e8', t: 'Modèle de note de synthèse', d: off(25), ok: false }], reunions: [], pj: [], acces: [] },
     (function () {
@@ -340,14 +340,14 @@ function seed() {
         p.id = 'classeur-demarches'; p.rev = 1; p.couleur = 2;
         return p;
       }
-      return { id: 'p3', couleur: 2, titre: 'Classeur démarches', resp: 'Thib', membres: ['Responsable démarches'], fin: off(45), desc: 'Reprise du classeur de démarches : thèmes, sous-thèmes et cas.',
+      return { id: 'p3', couleur: 2, titre: 'Classeur démarches', resp: 'Thibaud', membres: ['Responsable démarches'], fin: off(45), desc: 'Reprise du classeur de démarches : thèmes, sous-thèmes et cas.',
         attendus: [{ t: 'Cahier des charges validé pour chaque cas', ok: false }],
         etapes: [{ id: 'e9', t: 'État des lieux', d: off(-2), ok: true, doneAt: off(-2) }, { id: 'e10', t: 'Reprise des cas ouverts', d: off(21), ok: false }], reunions: [], pj: [], acces: [] };
     })(),
-    { id: 'p4', couleur: 3, titre: 'Cahier des charges module LPP', resp: 'Thib', membres: ['Responsable', 'Développeur IT'], fin: off(34), desc: 'Spécifications du module LPP : rachats, retrait en capital, EPL, libre passage.',
+    { id: 'p4', couleur: 3, titre: 'Cahier des charges module LPP', resp: 'Thibaud', membres: ['Responsable', 'Développeur IT'], fin: off(34), desc: 'Spécifications du module LPP : rachats, retrait en capital, EPL, libre passage.',
       attendus: [{ t: 'Document transmissible à l\'IT sans retouche', ok: false }, { t: 'Cas de test chiffrés', ok: false }],
       etapes: [{ id: 'e12', t: 'Règles de calcul validées', d: off(-8), ok: true }, { id: 'e13', t: 'Tables de mapping', d: off(6), ok: false }, { id: 'e14', t: 'Revue avec l\'IT', d: off(20), ok: false }], reunions: [], pj: [], acces: [] },
-    { id: 'p5', couleur: 4, titre: 'Tests du nouveau logiciel', resp: 'Développeur IT', membres: ['Thib'], fin: off(-4), desc: 'Tests de cas clients concrets : AVS, LPP, 3e pilier, droit d\'option, fiscalité française.',
+    { id: 'p5', couleur: 4, titre: 'Tests du nouveau logiciel', resp: 'Développeur IT', membres: ['Thibaud'], fin: off(-4), desc: 'Tests de cas clients concrets : AVS, LPP, 3e pilier, droit d\'option, fiscalité française.',
       attendus: [{ t: 'Rapport de recette signé', ok: true }],
       etapes: [{ id: 'e15', t: 'Jeux de cas clients', d: off(-30), ok: true }, { id: 'e16', t: 'Recette complète', d: off(-6), ok: true }], reunions: [], pj: [], acces: [] }
   ].map(p => Object.assign(p, { rev: 1 }));
@@ -363,7 +363,7 @@ const Demo = {
   async remove(id) { demoStore.p = demoStore.p.filter(x => x.id !== id); this.save(); },
   async upload(id, file) { const p = demoStore.p.find(x => x.id === id); const fid = nid(); demoBlobs.set(fid, file); p.pj.push({ id: fid, n: file.name, s: file.size, at: TODAY, mime: file.type || '' }); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
   async delFile(pid, fid) { const p = demoStore.p.find(x => x.id === pid); p.pj = p.pj.filter(f => f.id !== fid); demoBlobs.delete(fid); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
-  async users() { return [{ id: 'u1', name: 'Thib', role: 'admin', active: 1, lien: '/acces/demonstration-thib' }, { id: 'u2', name: 'Responsable', role: 'membre', active: 1, lien: '/acces/demonstration-responsable' }, { id: 'u3', name: 'Sofia', role: 'invite', active: 1, lien: '/acces/demonstration-sofia' }]; },
+  async users() { return [{ id: 'u1', name: 'Thibaud', role: 'admin', active: 1, lien: '/acces/demonstration-thibaud' }, { id: 'u2', name: 'Responsable', role: 'membre', active: 1, lien: '/acces/demonstration-responsable' }, { id: 'u3', name: 'Sofia', role: 'invite', active: 1, lien: '/acces/demonstration-sofia' }]; },
   reset() { demoStore = { p: seed() }; demoBlobs.clear(); this.save(); }
 };
 async function call(method, url, body, headers) {

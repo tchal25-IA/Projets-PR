@@ -14,7 +14,7 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     SESSION_SECRET: 'a'.repeat(40),
     DATA_DIR: dir,
     PORT: String(port),
-    ADMIN_NAME: 'Thib',
+    ADMIN_NAME: 'Thibaud',
     NODE_ENV: 'test',
     SLACK_WEBHOOK_URL: '',
     APP_URL: '',
@@ -22,6 +22,7 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
   })
 });
 let out = '';
+let child2 = null;
 child.stdout.on('data', d => { out += d; });
 child.stderr.on('data', d => { out += d; });
 function waitReady() {
@@ -100,7 +101,7 @@ async function enter(pathname) {
     assert.equal((await fetch(base + '/classeur.json', { headers: { cookie } })).status, 404);
     const me = await fetch(base + '/api/me', { headers: { cookie } });
     const body = await me.json();
-    assert.equal(body.user.name, 'Thib');
+    assert.equal(body.user.name, 'Thibaud');
     assert.equal(body.user.role, 'admin');
     assert.equal(body.user.email, undefined);
 
@@ -147,7 +148,7 @@ async function enter(pathname) {
     const made = await fetch(base + '/api/projects', {
       method: 'POST',
       headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
-      body: JSON.stringify({ titre: 'Test services', resp: 'Thib', services: ['suivi', 'inconnu', 'demarches'], serviceAutre: 'ne doit pas rester' })
+      body: JSON.stringify({ titre: 'Test services', resp: 'Thibaud', services: ['suivi', 'inconnu', 'demarches'], serviceAutre: 'ne doit pas rester' })
     });
     const madeBody = await made.json();
     assert.equal(made.status, 201);
@@ -165,9 +166,50 @@ async function enter(pathname) {
     assert.deepEqual(savedBody.project.services, ['planification', 'autre']);
     assert.equal(savedBody.project.serviceAutre, 'Cabinet voisin');
 
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    child.kill();
+    await exited;
+    const { DatabaseSync } = require('node:sqlite');
+    const stored = new DatabaseSync(path.join(dir, 'suivi.db'));
+    stored.exec("DELETE FROM meta WHERE k='rename_thibaud'");
+    stored.prepare("UPDATE users SET name='Thib'").run();
+    const row = stored.prepare('SELECT id, data FROM projects LIMIT 1').get();
+    const data = JSON.parse(row.data);
+    data.resp = 'Thib';
+    data.membres = ['Thibaud', 'Thib'];
+    data.reunions = [{ id: 'r', d: '2026-12-01', titre: 'Point', part: 'Thib, Sofia', notes: 'Action Thib : relancer', resume: '' }];
+    stored.prepare('UPDATE projects SET data=? WHERE id=?').run(JSON.stringify(data), row.id);
+    stored.close();
+
+    child2 = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(__dirname, '..', 'server.js')], {
+      env: Object.assign({}, process.env, {
+        SESSION_SECRET: 'a'.repeat(40),
+        DATA_DIR: dir,
+        PORT: String(port),
+        ADMIN_NAME: 'Thibaud',
+        NODE_ENV: 'test',
+        SLACK_WEBHOOK_URL: '',
+        APP_URL: '',
+        CODE_SERVICE: 'TEST-CODE-1234'
+      })
+    });
+    out = '';
+    child2.stdout.on('data', d => { out += d; });
+    child2.stderr.on('data', d => { out += d; });
+    await waitReady();
+    const renamed = await (await fetch(base + '/api/me', { headers: { cookie } })).json();
+    assert.equal(renamed.user.name, 'Thibaud');
+    const list = await (await fetch(base + '/api/projects', { headers: { cookie } })).json();
+    const again = list.projects.find(p => p.id === row.id);
+    assert.equal(again.resp, 'Thibaud');
+    assert.deepEqual(again.membres, ['Thibaud', 'Thibaud']);
+    assert.equal(again.reunions[0].part, 'Thibaud, Sofia');
+    assert.equal(again.reunions[0].notes, 'Action Thibaud : relancer');
+
     console.log('acces.test.js : ok');
   } finally {
     child.kill();
+    if (child2) child2.kill();
     fs.rmSync(dir, { recursive: true, force: true });
   }
-})().catch(e => { console.error(e); child.kill(); process.exit(1); });
+})().catch(e => { console.error(e); child.kill(); if (child2) child2.kill(); process.exit(1); });

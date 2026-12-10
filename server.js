@@ -187,6 +187,20 @@ function seedClasseur() {
 }
 seedClasseur();
 
+/* Le prénom affiché était « Thib ». On le remplace une fois dans les comptes et les projets déjà enregistrés. */
+if (!db.prepare("SELECT v FROM meta WHERE k='rename_thibaud'").get()) {
+  const rename = s => String(s).replace(/Thib(?!aud)/g, 'Thibaud');
+  for (const row of db.prepare('SELECT id, name FROM users').all()) {
+    const name = rename(row.name);
+    if (name !== row.name) db.prepare('UPDATE users SET name=? WHERE id=?').run(name, row.id);
+  }
+  for (const row of db.prepare('SELECT id, data FROM projects').all()) {
+    const data = rename(row.data);
+    if (data !== row.data) db.prepare('UPDATE projects SET data=? WHERE id=?').run(data, row.id);
+  }
+  db.prepare("INSERT INTO meta (k,v) VALUES ('rename_thibaud','1')").run();
+}
+
 /* ---------- Projets et droits ---------- */
 const parseP = row => Object.assign(JSON.parse(row.data), { id: row.id, rev: row.rev, updatedAt: row.updated_at });
 function visibleProjects(u) {

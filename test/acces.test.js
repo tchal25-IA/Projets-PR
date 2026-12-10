@@ -173,6 +173,7 @@ async function enter(pathname) {
     const stored = new DatabaseSync(path.join(dir, 'suivi.db'));
     stored.exec("DELETE FROM meta WHERE k='rename_thibaud'");
     stored.prepare("UPDATE users SET name='Thib'").run();
+    stored.prepare("INSERT INTO journal (at, user_id, action, detail) VALUES ('2026-12-10T00:00:00.000Z', NULL, 'lien_modifie', 'Thib')").run();
     const row = stored.prepare('SELECT id, data FROM projects LIMIT 1').get();
     const data = JSON.parse(row.data);
     data.resp = 'Thib';
@@ -205,6 +206,9 @@ async function enter(pathname) {
     assert.deepEqual(again.membres, ['Thibaud', 'Thibaud']);
     assert.equal(again.reunions[0].part, 'Thibaud, Sofia');
     assert.equal(again.reunions[0].notes, 'Action Thibaud : relancer');
+    const journal = await (await fetch(base + '/api/journal', { headers: { cookie } })).json();
+    assert.equal(journal.entries.some(e => e.detail === 'Thib'), false);
+    assert.ok(journal.entries.some(e => e.detail === 'Thibaud'));
 
     console.log('acces.test.js : ok');
   } finally {

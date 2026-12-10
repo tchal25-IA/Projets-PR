@@ -198,6 +198,10 @@ if (!db.prepare("SELECT v FROM meta WHERE k='rename_thibaud'").get()) {
     const data = rename(row.data);
     if (data !== row.data) db.prepare('UPDATE projects SET data=? WHERE id=?').run(data, row.id);
   }
+  for (const row of db.prepare('SELECT id, detail FROM journal').all()) {
+    const detail = rename(row.detail || '');
+    if (detail !== (row.detail || '')) db.prepare('UPDATE journal SET detail=? WHERE id=?').run(detail, row.id);
+  }
   db.prepare("INSERT INTO meta (k,v) VALUES ('rename_thibaud','1')").run();
 }
 

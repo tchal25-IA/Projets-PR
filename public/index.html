@@ -38,6 +38,7 @@ button{cursor:pointer}
 .btn.or:hover{background:#e7c26a}
 .btn.mar{background:var(--marine);border-color:var(--marine);color:#fff}
 .btn.ghost{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
+#acct{white-space:nowrap}
 .btn.sm{min-height:34px;padding:5px 10px;font-size:14px}
 .btn.danger{color:var(--late);border-color:#E4C3BE}
 .tabs{display:flex;gap:2px;max-width:1280px;margin:14px auto 0;overflow-x:auto}
@@ -280,7 +281,7 @@ tr.vcur td{background:var(--bleu)}
     <div class="bar">
       <div class="brand"><img src="logo-planifique-blanc.png" alt="Planifique"><span class="sep"></span><div><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1></div></div>
       <div class="acts">
-        <div class="seg" role="group" aria-label="Filtre"><button id="fMe" aria-pressed="true">Mes projets</button><button id="fAll" aria-pressed="false">Tout le pôle</button></div>
+        <div class="seg" role="group" aria-label="Filtre"><button id="fMe" aria-pressed="true" title="Projets dont vous êtes responsable ou membre">Mes projets</button><button id="fAll" aria-pressed="false">Tout le pôle</button></div>
         <div class="seg" role="group" aria-label="Service concerné"><button type="button" data-svc="" aria-pressed="true">Tous</button><button type="button" data-svc="planification">Planification</button><button type="button" data-svc="suivi">Suivi</button><button type="button" data-svc="demarches">Démarches</button><button type="button" data-svc="autre">Autre</button></div>
         <button class="btn or" id="newP">+ Nouveau projet</button>
         <button class="btn ghost sm" id="acct" title="Mon compte"></button>
@@ -402,10 +403,30 @@ async function boot() {
     $('newP').hidden = ME.role === 'invite';
     if (ME.role === 'invite') { mine = false; $('fMe').parentElement.hidden = true; }
     await refresh();
-    setInterval(() => { if (!openId && !dashId && document.visibilityState === 'visible') refresh(); }, 60000);
+    setInterval(() => { if (document.visibilityState !== 'visible') return; refreshIdentity(); if (!openId && !dashId) refresh(); }, 60000);
     return;
   }
   showLogin();
+}
+function applyName(name) {
+  if (!name || !ME || name === ME.name) return;
+  ME.name = name;
+  if ($('acct')) $('acct').textContent = ME.name + ' ▾';
+  if ($('foot') && !demo) $('foot').textContent = 'Connecté : ' + ME.name;
+}
+async function refreshIdentity() {
+  if (demo || !ME) return;
+  try {
+    const r = await fetch('/api/me', { credentials: 'same-origin' });
+    if (r.ok) { const body = await r.json(); if (body.user) applyName(body.user.name); }
+  } catch (e) {}
+  try {
+    const users = await store.users();
+    USERS = users;
+    const self = users.find(u => u.id === ME.id);
+    if (self) applyName(self.name);
+    if (view === 'team') render();
+  } catch (e) {}
 }
 async function refresh() {
   if (openId || dashId) return;
@@ -415,6 +436,8 @@ async function refresh() {
   let list;
   try { list = await store.list(); USERS = await store.users().catch(() => []); }
   catch (e) { toast(e.message); return; }
+  const self = (USERS || []).find(u => ME && u.id === ME.id);
+  if (self) applyName(self.name);
   if (openId || dashId) return;
   const seen = new Set(list.map(s => s.id));
   const merged = list.map(s => {
@@ -433,7 +456,7 @@ $('loginForm').addEventListener('submit', async e => {
 });
 
 /* ---------- Calculs ---------- */
-const isMine = p => { const n = (ME.name || '').toLowerCase().split(' ')[0]; return [p.resp].concat(p.membres || []).some(x => (x || '').toLowerCase().split(' ')[0] === n); };
+const isMine = p => S.implique(p, ME && ME.name);
 const list = () => P.filter(p => !p.archive && (!mine || isMine(p)) && (!svc || (p.services || []).includes(svc)));
 function svcLine(p) { const t = S.serviceLabels(p); return t.length ? t.join(' · ') : 'Service à préciser'; }
 function svcField(p) {
@@ -482,9 +505,9 @@ function vue() {
   const arch = P.filter(p => p.archive).length;
   app.innerHTML = `<div class="kpis"><div class="kpi"><b>${act}</b><span>projets actifs</span></div><div class="kpi"><b>${wk}</b><span>étapes dans les 7 jours</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi gold"><b>${nf ? esc(S.fd(nf.fin)) : '—'}</b><span>prochain délai final${nf ? ' · ' + esc(nf.titre) : ''}</span></div></div>
   <div class="sec"><h2>Feuille de route</h2><small>● étape · ▶ délai final · filet or : aujourd'hui</small></div>
-  <div class="tl"><div class="tlh"><span>Projet</span><div class="months">${ms}</div></div>${rows || '<p class="empty">Aucun projet pour ce filtre.</p>'}</div>
-  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${arch ? ' · ' + arch + ' archivé(s)' : ''}${svc ? ' · filtre ' + esc((S.SERVICES.find(s => s.id === svc) || {}).label || '') : ''} · cliquez pour ouvrir le tableau de bord</small></div>
-  <div class="cards">${cards || '<p class="empty">Aucun projet. Créez-en un avec « + Nouveau projet ».</p>'}</div>
+  <div class="tl"><div class="tlh"><span>Projet</span><div class="months">${ms}</div></div>${rows || `<p class="empty">${mine ? 'Aucun projet dont vous êtes responsable ou membre.' : 'Aucun projet pour ce filtre.'}</p>`}</div>
+  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${mine ? ' dont vous êtes responsable ou membre' : ''}${arch ? ' · ' + arch + ' archivé(s)' : ''}${svc ? ' · filtre ' + esc((S.SERVICES.find(s => s.id === svc) || {}).label || '') : ''} · cliquez pour ouvrir le tableau de bord</small></div>
+  <div class="cards">${cards || `<p class="empty">${mine ? 'Aucun projet dont vous êtes responsable ou membre.' : 'Aucun projet. Créez-en un avec « + Nouveau projet ».'}</p>`}</div>
   ${demo ? '<p class="note" style="margin-top:22px"><button class="btn sm" id="reset">Réinitialiser les données de démonstration</button></p>' : ''}`;
 }
 
@@ -703,12 +726,13 @@ function render() {
   document.querySelectorAll('[data-svc]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.svc || '') === svc));
   if (view === 'dash' && window.Dashboard) window.Dashboard.render(app);
   else ({ vue, cal, brief, team })[view]();
+  if ($('acct') && ME) $('acct').textContent = ME.name + ' ▾';
   $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.name;
   if (openId) { const sc = $('pan').scrollTop; panel(); $('pan').scrollTop = sc; }
 }
 const close = () => { flushActive(); openId = null; $('ov').classList.remove('on'); render(); };
 function leaveProject() { flushActive(); view = 'vue'; dashId = null; openId = null; render(); }
-document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; render(); } });
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; render(); if (b.dataset.v === 'team') refreshIdentity(); });
 $('fMe').onclick = () => { mine = true; render(); };
 $('fAll').onclick = () => { mine = false; render(); };
 document.querySelector('[aria-label="Service concerné"]').addEventListener('click', e => {

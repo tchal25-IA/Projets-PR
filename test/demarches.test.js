@@ -103,4 +103,11 @@ assert.equal(sale.blocs.some(b => b.type === 'script'), false);
 assert.equal(sale.demarches.nodes.some(n => n.id === '../x' || n.id === 'n1'), false);
 assert.deepEqual(sale.demarches.cards.n1, undefined);
 
+assert.equal(S.implique({ resp: 'Thibaud', membres: [] }, 'Thibaud'), true);
+assert.equal(S.implique({ resp: 'Thib', membres: [] }, 'Thibaud'), true);
+assert.equal(S.implique({ resp: 'Tolga', membres: ['Thibaud'] }, 'Thibaud'), true);
+assert.equal(S.implique({ resp: 'Tolga', membres: ['Médard'] }, 'Thibaud'), false);
+assert.equal(S.implique({ resp: 'Benjamin', membres: ['Dorian'] }, 'Tolga'), false);
+assert.equal(S.implique({ resp: 'Thibaud Martin', membres: [] }, 'thibaud'), true);
+
 console.log('demarches.test.js : ok');

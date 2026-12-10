@@ -23,6 +23,28 @@
     return SERVICES.filter(s => ids.includes(s.id)).map(s => (s.id === 'autre' && p.serviceAutre) ? ('Autre : ' + p.serviceAutre) : s.label);
   }
 
+  /* Même personne : nom complet, prénom, ou prénom raccourci (Thib et Thibaud). */
+  function cleNom(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function prenomProche(a, b) {
+    if (!a || !b || a === b) return a === b && !!a;
+    const court = a.length <= b.length ? a : b;
+    const long = a.length <= b.length ? b : a;
+    return court.length >= 4 && long.startsWith(court);
+  }
+  function memePersonne(a, b) {
+    const x = cleNom(a).split(' ').filter(Boolean);
+    const y = cleNom(b).split(' ').filter(Boolean);
+    if (!x.length || !y.length) return false;
+    if (x.join(' ') === y.join(' ')) return true;
+    return prenomProche(x[0], y[0]);
+  }
+  /* Le projet concerne la personne si elle en est responsable ou membre. */
+  function implique(p, nom) {
+    return [p && p.resp].concat((p && p.membres) || []).some(x => memePersonne(x, nom));
+  }
+
   /* Stats du classeur démarches, si le projet en porte un. */
   function binderLib() {
     if (typeof Demarches === 'object' && Demarches && Demarches.stats) return Demarches;
@@ -205,5 +227,5 @@
     return { titre: p.titre || 'Projet', sousTitre: 'Synthèse au ' + fdj(today), blocs };
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, buildCSV, binderStats, SERVICES, serviceLabels };
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
 });

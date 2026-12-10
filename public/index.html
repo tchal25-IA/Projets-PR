@@ -38,6 +38,7 @@ button{cursor:pointer}
 .btn.or:hover{background:#e7c26a}
 .btn.mar{background:var(--marine);border-color:var(--marine);color:#fff}
 .btn.ghost{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
+#acct{white-space:nowrap}
 .btn.sm{min-height:34px;padding:5px 10px;font-size:14px}
 .btn.danger{color:var(--late);border-color:#E4C3BE}
 .tabs{display:flex;gap:2px;max-width:1280px;margin:14px auto 0;overflow-x:auto}
@@ -265,14 +266,13 @@ tr.vcur td{background:var(--bleu)}
     <div class="kick">Pôle retraite</div>
     <h1>Suivi des projets</h1>
     <div class="rule"></div>
+    <p class="note" style="color:#C9D0E6">Le lien personnel et le code du service sont exigés ensemble.</p>
     <form class="lform" id="loginForm">
-      <div><label class="f" for="lemail">E-mail</label><input type="email" id="lemail" autocomplete="username" required></div>
-      <div><label class="f" for="lpass">Mot de passe</label><input type="password" id="lpass" autocomplete="current-password" required></div>
+      <div><label class="f" for="llien">Lien d’accès</label><input type="text" id="llien" autocomplete="off" placeholder="https://…/acces/…" required></div>
+      <div><label class="f" for="lcode">Code du service</label><input type="password" id="lcode" autocomplete="current-password" maxlength="80" placeholder="En plus du lien"></div>
       <div class="err" id="lerr" role="alert"></div>
-      <button class="btn mar" type="submit">Se connecter</button>
+      <button class="btn mar" type="submit">Entrer</button>
     </form>
-    <button class="btn ghost" type="button" id="demoGo" style="width:100%;margin-top:14px">Ouvrir sans compte</button>
-    <p class="note" style="color:#C9D0E6;margin-top:10px">Pour regarder et ajuster. Les changements restent dans ce navigateur, pas dans la base du serveur.</p>
   </div>
 </div>
 
@@ -281,7 +281,8 @@ tr.vcur td{background:var(--bleu)}
     <div class="bar">
       <div class="brand"><img src="logo-planifique-blanc.png" alt="Planifique"><span class="sep"></span><div><div class="kick">Pôle retraite</div><h1>Suivi des projets</h1></div></div>
       <div class="acts">
-        <div class="seg" role="group" aria-label="Filtre"><button id="fMe" aria-pressed="true">Mes projets</button><button id="fAll" aria-pressed="false">Tout le pôle</button></div>
+        <div class="seg" role="group" aria-label="Filtre"><button id="fMe" aria-pressed="true" title="Projets dont vous êtes responsable ou membre">Mes projets</button><button id="fAll" aria-pressed="false">Tout le pôle</button></div>
+        <div class="seg" role="group" aria-label="Service concerné"><button type="button" data-svc="" aria-pressed="true">Tous</button><button type="button" data-svc="planification">Planification</button><button type="button" data-svc="suivi">Suivi</button><button type="button" data-svc="demarches">Démarches</button><button type="button" data-svc="autre">Autre</button></div>
         <button class="btn or" id="newP">+ Nouveau projet</button>
         <button class="btn ghost sm" id="acct" title="Mon compte"></button>
       </div>
@@ -326,12 +327,12 @@ function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; c
 const KEY = 'suivi-pole-retraite-demo-v2';
 function seed() {
   return [
-    { id: 'p1', couleur: 0, titre: 'Lecture automatique des documents (OCR)', resp: 'Thib', membres: ['Responsable', 'Sofia'], fin: off(75), desc: "Extraire automatiquement les champs clés des certificats LPP, extraits AVS et relevés Agirc-Arrco pour alimenter le logiciel sans ressaisie.",
+    { id: 'p1', couleur: 0, titre: 'Lecture automatique des documents (OCR)', resp: 'Thibaud', membres: ['Responsable', 'Sofia'], fin: off(75), desc: "Extraire automatiquement les champs clés des certificats LPP, extraits AVS et relevés Agirc-Arrco pour alimenter le logiciel sans ressaisie.",
       attendus: [{ t: 'Taux de reconnaissance ≥ 95 % sur les certificats LPP', ok: false }, { t: 'Mapping des champs validé par les planificateurs', ok: true }, { t: 'Procédure de contrôle humain documentée', ok: false }],
       etapes: [{ id: 'e1', t: 'Inventaire des types de documents', d: off(-40), ok: true }, { id: 'e2', t: 'Choix de la solution OCR', d: off(-12), ok: true, doneAt: off(-1) }, { id: 'e3', t: 'Test sur 50 dossiers anonymisés', d: off(-3), ok: false }, { id: 'e4', t: 'Validation du mapping avec IT', d: off(5), ok: false }, { id: 'e5', t: 'Mise en production pilote', d: off(55), ok: false }],
-      reunions: [{ id: 'r1', d: off(-1), titre: "Point d'étape OCR", part: 'Thib, Responsable', notes: "Premiers tests : 88 % sur les certificats LPP, 71 % sur les scans de mauvaise qualité.\nDécision : imposer un scan 300 dpi minimum côté accueil.\nAction Thib : relancer le fournisseur sur les tableaux multi-colonnes.\nAction Responsable : valider le budget licence avant le 15.", resume: '' }],
+      reunions: [{ id: 'r1', d: off(-1), titre: "Point d'étape OCR", part: 'Thibaud, Responsable', notes: "Premiers tests : 88 % sur les certificats LPP, 71 % sur les scans de mauvaise qualité.\nDécision : imposer un scan 300 dpi minimum côté accueil.\nAction Thibaud : relancer le fournisseur sur les tableaux multi-colonnes.\nAction Responsable : valider le budget licence avant le 15.", resume: '' }],
       pj: [{ id: 'f1', n: 'Mapping_champs_LPP_v3.xlsx', s: 48211 }, { id: 'f2', n: 'Comparatif_solutions_OCR.pdf', s: 812004 }], acces: [] },
-    { id: 'p2', couleur: 1, titre: 'Transcription des rendez-vous clients', resp: 'Thib', membres: ['Responsable'], fin: off(60), desc: 'Transcrire et résumer les rendez-vous de planification pour produire une note de synthèse client.',
+    { id: 'p2', couleur: 1, titre: 'Transcription des rendez-vous clients', resp: 'Thibaud', membres: ['Responsable'], fin: off(60), desc: 'Transcrire et résumer les rendez-vous de planification pour produire une note de synthèse client.',
       attendus: [{ t: 'Consentement client intégré au parcours', ok: false }, { t: 'Modèle de note de synthèse validé', ok: false }],
       etapes: [{ id: 'e6', t: 'Cadrage juridique (LPD) avec la direction', d: off(-20), ok: true }, { id: 'e7', t: 'Test de 3 outils de transcription', d: off(3), ok: false }, { id: 'e8', t: 'Modèle de note de synthèse', d: off(25), ok: false }], reunions: [], pj: [], acces: [] },
     (function () {
@@ -340,14 +341,14 @@ function seed() {
         p.id = 'classeur-demarches'; p.rev = 1; p.couleur = 2;
         return p;
       }
-      return { id: 'p3', couleur: 2, titre: 'Classeur démarches', resp: 'Thib', membres: ['Responsable démarches'], fin: off(45), desc: 'Reprise du classeur de démarches : thèmes, sous-thèmes et cas.',
+      return { id: 'p3', couleur: 2, titre: 'Classeur démarches', resp: 'Thibaud', membres: ['Responsable démarches'], fin: off(45), desc: 'Reprise du classeur de démarches : thèmes, sous-thèmes et cas.',
         attendus: [{ t: 'Cahier des charges validé pour chaque cas', ok: false }],
         etapes: [{ id: 'e9', t: 'État des lieux', d: off(-2), ok: true, doneAt: off(-2) }, { id: 'e10', t: 'Reprise des cas ouverts', d: off(21), ok: false }], reunions: [], pj: [], acces: [] };
     })(),
-    { id: 'p4', couleur: 3, titre: 'Cahier des charges module LPP', resp: 'Thib', membres: ['Responsable', 'Développeur IT'], fin: off(34), desc: 'Spécifications du module LPP : rachats, retrait en capital, EPL, libre passage.',
+    { id: 'p4', couleur: 3, titre: 'Cahier des charges module LPP', resp: 'Thibaud', membres: ['Responsable', 'Développeur IT'], fin: off(34), desc: 'Spécifications du module LPP : rachats, retrait en capital, EPL, libre passage.',
       attendus: [{ t: 'Document transmissible à l\'IT sans retouche', ok: false }, { t: 'Cas de test chiffrés', ok: false }],
       etapes: [{ id: 'e12', t: 'Règles de calcul validées', d: off(-8), ok: true }, { id: 'e13', t: 'Tables de mapping', d: off(6), ok: false }, { id: 'e14', t: 'Revue avec l\'IT', d: off(20), ok: false }], reunions: [], pj: [], acces: [] },
-    { id: 'p5', couleur: 4, titre: 'Tests du nouveau logiciel', resp: 'Développeur IT', membres: ['Thib'], fin: off(-4), desc: 'Tests de cas clients concrets : AVS, LPP, 3e pilier, droit d\'option, fiscalité française.',
+    { id: 'p5', couleur: 4, titre: 'Tests du nouveau logiciel', resp: 'Développeur IT', membres: ['Thibaud'], fin: off(-4), desc: 'Tests de cas clients concrets : AVS, LPP, 3e pilier, droit d\'option, fiscalité française.',
       attendus: [{ t: 'Rapport de recette signé', ok: true }],
       etapes: [{ id: 'e15', t: 'Jeux de cas clients', d: off(-30), ok: true }, { id: 'e16', t: 'Recette complète', d: off(-6), ok: true }], reunions: [], pj: [], acces: [] }
   ].map(p => Object.assign(p, { rev: 1 }));
@@ -363,7 +364,7 @@ const Demo = {
   async remove(id) { demoStore.p = demoStore.p.filter(x => x.id !== id); this.save(); },
   async upload(id, file) { const p = demoStore.p.find(x => x.id === id); const fid = nid(); demoBlobs.set(fid, file); p.pj.push({ id: fid, n: file.name, s: file.size, at: TODAY, mime: file.type || '' }); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
   async delFile(pid, fid) { const p = demoStore.p.find(x => x.id === pid); p.pj = p.pj.filter(f => f.id !== fid); demoBlobs.delete(fid); p.rev++; this.save(); return JSON.parse(JSON.stringify(p)); },
-  async users() { return [{ id: 'u1', name: 'Thib', email: 'thib@planifique.example', role: 'admin', active: 1 }, { id: 'u2', name: 'Responsable', email: 'responsable@planifique.example', role: 'membre', active: 1 }, { id: 'u3', name: 'Sofia', email: 'sofia@planifique.example', role: 'invite', active: 1 }]; },
+  async users() { return [{ id: 'u1', name: 'Thibaud', role: 'admin', active: 1, lien: '/acces/demonstration-thibaud' }, { id: 'u2', name: 'Responsable', role: 'membre', active: 1, lien: '/acces/demonstration-responsable' }, { id: 'u3', name: 'Sofia', role: 'invite', active: 1, lien: '/acces/demonstration-sofia' }]; },
   reset() { demoStore = { p: seed() }; demoBlobs.clear(); this.save(); }
 };
 async function call(method, url, body, headers) {
@@ -384,25 +385,9 @@ const Api = {
 };
 
 let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
-let view = 'vue', mine = true, calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
+let view = 'vue', mine = true, svc = '', calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
 
-async function enterDemo() {
-  demo = true; store = Demo;
-  try { const r = await fetch('classeur.json'); if (r.ok) window.CLASSEUR = await r.json(); } catch (e) {}
-  Demo.load();
-  ME = { id: 'u1', name: 'Thib', role: 'admin', email: 'thib@planifique.example' };
-  calM = new Date(TODAY + 'T12:00:00'); calM.setDate(1);
-  $('loginView').hidden = true; $('appView').hidden = false; $('demoBar').hidden = false;
-  $('demoBar').textContent = window.CLASSEUR
-    ? 'Démonstration sans compte : enregistrée dans ce navigateur. Le classeur démarches reprend l’état du 7 décembre 2026 ; les autres projets sont des exemples.'
-    : 'Démonstration sans compte : données fictives, enregistrées uniquement dans ce navigateur.';
-  $('acct').textContent = ME.name + ' ▾';
-  $('tabTeam').hidden = false;
-  $('newP').hidden = false;
-  await refresh();
-}
 async function boot() {
-  if (new URLSearchParams(location.search).get('demo') === '1') return enterDemo();
   let me = null;
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
@@ -418,26 +403,68 @@ async function boot() {
     $('newP').hidden = ME.role === 'invite';
     if (ME.role === 'invite') { mine = false; $('fMe').parentElement.hidden = true; }
     await refresh();
-    setInterval(() => { if (!openId && document.visibilityState === 'visible') refresh(); }, 60000);
+    setInterval(() => { if (document.visibilityState !== 'visible') return; refreshIdentity(); if (!openId && !dashId) refresh(); }, 60000);
     return;
   }
-  return enterDemo();
+  showLogin();
+}
+function applyName(name) {
+  if (!name || !ME || name === ME.name) return;
+  ME.name = name;
+  if ($('acct')) $('acct').textContent = ME.name + ' ▾';
+  if ($('foot') && !demo) $('foot').textContent = 'Connecté : ' + ME.name;
+}
+async function refreshIdentity() {
+  if (demo || !ME) return;
+  try {
+    const r = await fetch('/api/me', { credentials: 'same-origin' });
+    if (r.ok) { const body = await r.json(); if (body.user) applyName(body.user.name); }
+  } catch (e) {}
+  try {
+    const users = await store.users();
+    USERS = users;
+    const self = users.find(u => u.id === ME.id);
+    if (self) applyName(self.name);
+    if (view === 'team') render();
+  } catch (e) {}
 }
 async function refresh() {
-  try { P = await store.list(); USERS = await store.users().catch(() => []); } catch (e) { toast(e.message); }
+  if (openId || dashId) return;
+  const gens = Object.assign({}, saveGen);
+  const revs = Object.fromEntries(P.map(p => [p.id, p.rev]));
+  const before = P;
+  let list;
+  try { list = await store.list(); USERS = await store.users().catch(() => []); }
+  catch (e) { toast(e.message); return; }
+  const self = (USERS || []).find(u => ME && u.id === ME.id);
+  if (self) applyName(self.name);
+  if (openId || dashId) return;
+  const seen = new Set(list.map(s => s.id));
+  const merged = list.map(s => {
+    const local = before.find(p => p.id === s.id);
+    if (local && (saveGen[s.id] !== gens[s.id] || (local.rev || 0) > (revs[s.id] || 0))) return local;
+    return s;
+  });
+  P = before.filter(p => !seen.has(p.id)).concat(merged);
   render();
 }
-function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('lemail') && $('lemail').focus) $('lemail').focus(); }
-$('demoGo').addEventListener('click', () => enterDemo());
+function showLogin() { $('appView').hidden = true; $('loginView').hidden = false; if ($('llien') && $('llien').focus) $('llien').focus(); }
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent = '';
-  try { await call('POST', '/api/login', { email: $('lemail').value, password: $('lpass').value }); $('lpass').value = ''; boot(); }
+  try { await call('POST', '/api/login', { lien: $('llien').value, code: $('lcode').value }); $('llien').value = ''; $('lcode').value = ''; boot(); }
   catch (err) { $('lerr').textContent = err.message; }
 });
 
 /* ---------- Calculs ---------- */
-const isMine = p => { const n = (ME.name || '').toLowerCase().split(' ')[0]; return [p.resp].concat(p.membres || []).some(x => (x || '').toLowerCase().split(' ')[0] === n); };
-const list = () => P.filter(p => !p.archive && (!mine || isMine(p)));
+const isMine = p => S.implique(p, ME && ME.name);
+const list = () => P.filter(p => !p.archive && (!mine || isMine(p)) && (!svc || (p.services || []).includes(svc)));
+function svcLine(p) { const t = S.serviceLabels(p); return t.length ? t.join(' · ') : 'Service à préciser'; }
+function svcField(p) {
+  const on = new Set(p.services || []);
+  const boxes = S.SERVICES.map(s => `<label><input type="checkbox" data-svc-pick="${s.id}" ${on.has(s.id) ? 'checked' : ''}> ${esc(s.label)}</label>`).join('');
+  const autre = on.has('autre') ? `<input id="saut" type="text" maxlength="80" value="${esc(p.serviceAutre || '')}" placeholder="Préciser l’autre service" aria-label="Préciser l’autre service">` : '';
+  return `<div style="margin-top:12px"><label class="f">Services concernés</label><div class="chips">${boxes}</div>${autre}</div>`;
+}
 const st = p => S.status(p, TODAY);
 
 /* ---------- Vue globale ---------- */
@@ -455,7 +482,7 @@ function vue() {
     const l = dates.length ? pc(dates[0]) : 0, r = p.fin ? pc(p.fin) : l;
     const bstats = S.binderStats(p);
     const width = Math.max(r - l, bstats && !p.fin ? 28 : 1);
-    return `<div class="tr" data-o="${esc(p.id)}" style="--c:${col(p)}"><div class="nm"><b>${esc(p.titre)}</b><small>${esc(p.resp)} · ${S.progress(p)} %${bstats ? ' · ' + bstats.termines + '/' + bstats.cas + ' cas' : ''} · ${esc(st(p).label)}</small></div>
+    return `<div class="tr" data-o="${esc(p.id)}" style="--c:${col(p)}"><div class="nm"><b>${esc(p.titre)}</b><small>${esc(svcLine(p))} · ${esc(p.resp)} · ${S.progress(p)} %${bstats ? ' · ' + bstats.termines + '/' + bstats.cas + ' cas' : ''} · ${esc(st(p).label)}</small></div>
     <div class="track"><div class="bar0" style="left:${Math.min(l, 70)}%;width:${width}%" title="${bstats ? 'Avancement des cas' : ''}"><i style="width:${S.progress(p)}%"></i></div>
     ${(p.etapes || []).map(e => `<span class="ms ${e.ok ? 'ok' : S.days(e.d, TODAY) < 0 ? 'late' : ''}" style="left:${pc(e.d)}%" title="${esc(e.t)} · ${esc(S.fd(e.d))}"></span>`).join('')}
     ${p.fin ? `<span class="flag" style="left:${pc(p.fin)}%" title="Délai final · ${esc(S.fd(p.fin))}"></span>` : ''}<span class="today" style="left:${pc(TODAY)}%"></span></div></div>`;
@@ -467,7 +494,7 @@ function vue() {
       : `<div class="card-acts"><button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">Modifier</button><button type="button" class="btn sm" data-act="custom" data-id="${esc(p.id)}">Personnaliser</button>${ME.role === 'admin' ? `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">Supprimer</button>` : ''}</div>`;
     return `<article class="card" style="--c:${col(p)}">
       <button type="button" class="card-open" data-o="${esc(p.id)}">
-      <div class="meta"><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
+      <div class="meta"><span class="pill ${ (p.services || []).length ? 's-run' : 's-todo' }">${esc(svcLine(p))}</span><span>Responsable : <b>${esc(p.resp || '—')}</b></span><span class="pill s-${s.key}">${s.label}</span></div>
       <h3>${esc(p.titre)}</h3><p>${esc(p.desc)}</p>
       <div class="prog" aria-label="Avancement ${S.progress(p)} %"><i style="width:${S.progress(p)}%"></i></div>
       <div class="meta"><span><b>${S.progress(p)} %</b> ${b ? 'des cas' : 'des étapes'}</span><span>Délai final : <b>${p.fin ? esc(fdl(p.fin, { day: 'numeric', month: 'short', year: 'numeric' })) : '—'}</b></span></div>
@@ -478,9 +505,9 @@ function vue() {
   const arch = P.filter(p => p.archive).length;
   app.innerHTML = `<div class="kpis"><div class="kpi"><b>${act}</b><span>projets actifs</span></div><div class="kpi"><b>${wk}</b><span>étapes dans les 7 jours</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi gold"><b>${nf ? esc(S.fd(nf.fin)) : '—'}</b><span>prochain délai final${nf ? ' · ' + esc(nf.titre) : ''}</span></div></div>
   <div class="sec"><h2>Feuille de route</h2><small>● étape · ▶ délai final · filet or : aujourd'hui</small></div>
-  <div class="tl"><div class="tlh"><span>Projet</span><div class="months">${ms}</div></div>${rows || '<p class="empty">Aucun projet pour ce filtre.</p>'}</div>
-  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${arch ? ' · ' + arch + ' archivé(s)' : ''} · cliquez pour ouvrir le tableau de bord</small></div>
-  <div class="cards">${cards || '<p class="empty">Aucun projet. Créez-en un avec « + Nouveau projet ».</p>'}</div>
+  <div class="tl"><div class="tlh"><span>Projet</span><div class="months">${ms}</div></div>${rows || `<p class="empty">${mine ? 'Aucun projet dont vous êtes responsable ou membre.' : 'Aucun projet pour ce filtre.'}</p>`}</div>
+  <div class="sec"><h2>Projets</h2><small>${L.length} projet(s)${mine ? ' dont vous êtes responsable ou membre' : ''}${arch ? ' · ' + arch + ' archivé(s)' : ''}${svc ? ' · filtre ' + esc((S.SERVICES.find(s => s.id === svc) || {}).label || '') : ''} · cliquez pour ouvrir le tableau de bord</small></div>
+  <div class="cards">${cards || `<p class="empty">${mine ? 'Aucun projet dont vous êtes responsable ou membre.' : 'Aucun projet. Créez-en un avec « + Nouveau projet ».'}</p>`}</div>
   ${demo ? '<p class="note" style="margin-top:22px"><button class="btn sm" id="reset">Réinitialiser les données de démonstration</button></p>' : ''}`;
 }
 
@@ -574,39 +601,81 @@ async function openPreview(pid, fid) {
 /* ---------- Équipe (administrateur) ---------- */
 function team() {
   const R = { admin: 'Administrateur', membre: 'Membre (tous les projets)', invite: 'Invité (projets ouverts)' };
-  app.innerHTML = `<div class="sec"><h2>Équipe et accès</h2><small>Seules les personnes listées ici peuvent se connecter.</small></div>
-  <div class="scroll"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Actif</th><th></th></tr></thead><tbody>
-  ${USERS.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-role="${esc(u.id)}" aria-label="Rôle" ${u.id === ME.id ? 'disabled' : ''}>${Object.keys(R).map(k => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></td>
-  <td><input type="checkbox" data-act="${esc(u.id)}" ${u.active ? 'checked' : ''} ${u.id === ME.id ? 'disabled' : ''} aria-label="Compte actif"></td><td><button class="btn sm" data-pw="${esc(u.id)}">Nouveau mot de passe</button></td></tr>`).join('')}
+  app.innerHTML = `<div class="sec"><h2>Équipe et liens d’accès</h2><small>Chaque personne ouvre son lien pour se connecter. Transmettez-le en message privé.</small></div>
+  <div class="scroll"><table><thead><tr><th>Nom</th><th>Rôle</th><th>Actif</th><th></th></tr></thead><tbody>
+  ${USERS.map(u => `<tr><td>${esc(u.name)}</td><td><select data-role="${esc(u.id)}" aria-label="Rôle" ${u.id === ME.id ? 'disabled' : ''}>${Object.keys(R).map(k => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></td>
+  <td><input type="checkbox" data-act="${esc(u.id)}" ${u.active ? 'checked' : ''} ${u.id === ME.id ? 'disabled' : ''} aria-label="Lien actif"></td>
+  <td><button class="btn sm" type="button" data-copy="${esc(u.lien || '')}">Copier le lien</button> <button class="btn sm" type="button" data-regen="${esc(u.id)}">Nouveau lien</button></td></tr>`).join('')}
   </tbody></table></div>
   <div class="blk"><h3>Ajouter une personne</h3><form id="addU" class="two">
   <div><label class="f" for="un">Nom affiché</label><input type="text" id="un" required></div>
-  <div><label class="f" for="ue">E-mail</label><input type="email" id="ue" required></div>
   <div><label class="f" for="ur">Rôle</label><select id="ur">${Object.keys(R).map(k => `<option value="${k}" ${k === 'membre' ? 'selected' : ''}>${R[k]}</option>`).join('')}</select></div>
-  <div><label class="f" for="up">Mot de passe provisoire (10 caractères min.)</label><input type="text" id="up" minlength="10" required></div>
-  <div><button class="btn mar" type="submit">Créer le compte</button></div></form>
-  <p class="note">Transmettez le mot de passe provisoire de vive voix ou par Teams ; la personne le change ensuite depuis « Mon compte ». Un invité ne voit que les projets que vous lui ouvrez dans la fiche projet.</p></div>`;
+  <div><button class="btn mar" type="submit">Créer le lien</button></div></form>
+  <p class="note">Un membre voit tous les projets. Un invité ne voit que les projets que vous lui ouvrez dans la fiche. « Nouveau lien » coupe l’ancien : la personne doit ouvrir le nouveau.</p></div>`;
+}
+function fullLien(path) { return location.origin + (path || ''); }
+function showLien(name, path) {
+  const url = fullLien(path);
+  $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox"><h2 style="font-size:22px">Lien de ${esc(name)}</h2><p class="note">À envoyer en message privé. Ouvrir ce lien connecte la personne.</p><input type="text" id="lienOut" readonly value="${esc(url)}" aria-label="Lien d’accès"><div style="display:flex;gap:8px"><button class="btn mar" type="button" id="copyLien">Copier le lien</button><button class="btn" type="button" id="mclose">Fermer</button></div></div></div>`;
+  const el = $('lienOut'); if (el && el.select) el.select();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Lien copié.'); }
+  catch (e) { toast('Sélectionnez le lien et copiez-le.'); }
 }
 async function userAction(id, body) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); try { await call('PUT', '/api/users/' + id, body); toast('Compte mis à jour.'); USERS = await Api.users(); render(); } catch (e) { toast(e.message); } }
 
 /* ---------- Fiche projet ---------- */
 let saving = Promise.resolve();
+const saveGen = {};
+const saveTimer = {};
+let paintQueued = false;
 function cur() { return P.find(x => x.id === openId); }
-function updId(id, f) {
-  const p = P.find(x => x.id === id); if (!p) return;
-  f(p); render();
-  saving = saving.then(async () => {
-    try {
-      const n = await store.update(P.find(x => x.id === id));
-      const curp = P.find(x => x.id === id);
-      if (curp) Object.assign(curp, { rev: n.rev, pj: n.pj });
-    } catch (e) {
-      if (e.status === 409 && e.data.project) { const i = P.findIndex(x => x.id === id); if (i >= 0) P[i] = e.data.project; render(); }
-      toast(e.message);
-    }
-  });
+function scheduleRender() {
+  if (paintQueued) return;
+  paintQueued = true;
+  setTimeout(() => { paintQueued = false; render(); }, 0);
 }
-function upd(f) { if (openId) updId(openId, f); }
+function queueSave(id, delay) {
+  clearTimeout(saveTimer[id]);
+  saveTimer[id] = setTimeout(() => {
+    const gen = (saveGen[id] || 0) + 1;
+    saveGen[id] = gen;
+    saving = saving.catch(() => {}).then(() => persist(id, gen));
+  }, delay || 0);
+}
+async function persist(id, gen, attempt) {
+  const p = P.find(x => x.id === id);
+  if (!p || saveGen[id] !== gen) return;
+  try {
+    const n = await store.update(p);
+    const curp = P.find(x => x.id === id);
+    if (!curp) return;
+    curp.rev = n.rev;
+    if (n.pj) curp.pj = n.pj;
+  } catch (e) {
+    const curp = P.find(x => x.id === id);
+    if (e.status === 409 && e.data && e.data.project && curp && (attempt || 0) < 2) {
+      curp.rev = e.data.project.rev;
+      if (e.data.project.pj) curp.pj = e.data.project.pj;
+      return persist(id, gen, (attempt || 0) + 1);
+    }
+    if (saveGen[id] === gen) toast(e.message || 'Enregistrement impossible.');
+  }
+}
+function updId(id, f, opts) {
+  const p = P.find(x => x.id === id); if (!p) return;
+  f(p);
+  if (!opts || opts.paint !== false) scheduleRender();
+  queueSave(id, opts && opts.paint === false ? 250 : 0);
+}
+function upd(f, opts) { if (openId) updId(openId, f, opts); }
+function flushActive() {
+  const el = document.activeElement;
+  if (!el || !el.matches || !el.matches('input, textarea, select')) return;
+  if (!(el.closest && (el.closest('#app') || el.closest('#pan')))) return;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
 function panel() {
   const p = cur(); if (!p) { $('ov').classList.remove('on'); return; }
   const s = st(p), admin = ME.role === 'admin', invite = ME.role === 'invite';
@@ -620,6 +689,7 @@ function panel() {
   <div><label class="f" for="mb">Membres (séparés par des virgules)</label><input type="text" id="mb" value="${esc((p.membres || []).join(', '))}"></div>
   <div><label class="f" for="fn">Délai final</label><input type="date" id="fn" value="${esc(p.fin)}"></div>
   <div><label class="f" for="co">Couleur</label><select id="co">${COLS.map((c, i) => `<option value="${i}" ${(p.couleur || 0) === i ? 'selected' : ''}>${['Marine', 'Or', 'Bleu', 'Or foncé', 'Lavande', 'Ardoise'][i]}</option>`).join('')}</select></div></div>
+  ${svcField(p)}
   <datalist id="ul">${USERS.map(u => `<option value="${esc(u.name)}">`).join('')}</datalist>
   ${admin ? `<div style="margin-top:12px"><label class="f">Invités qui voient ce projet</label><div class="chips">${invites.map(u => `<label><input type="checkbox" data-acc="${esc(u.id)}" ${(p.acces || []).includes(u.id) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('') || '<span class="note">Aucun compte invité (onglet Équipe).</span>'}</div></div>` : ''}</div>
   <div class="blk"><h3>Ce qui est attendu <small>${(p.attendus || []).filter(a => a.ok).length}/${(p.attendus || []).length} livré(s)</small></h3>${(p.attendus || []).map((a, i) => `<div class="chk ${a.ok ? 'done' : ''}"><input type="checkbox" data-a="${i}" ${a.ok ? 'checked' : ''} aria-label="Livré"><span>${esc(a.t)}</span><span></span><button class="x" data-da="${i}" aria-label="Supprimer">×</button></div>`).join('') || '<p class="empty">Aucun livrable défini.</p>'}
@@ -653,34 +723,40 @@ function render() {
   if (view === 'dash' && !P.find(x => x.id === dashId)) { view = 'vue'; dashId = null; }
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
   $('fMe').setAttribute('aria-pressed', mine); $('fAll').setAttribute('aria-pressed', !mine);
+  document.querySelectorAll('[data-svc]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.svc || '') === svc));
   if (view === 'dash' && window.Dashboard) window.Dashboard.render(app);
   else ({ vue, cal, brief, team })[view]();
-  $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.email;
+  if ($('acct') && ME) $('acct').textContent = ME.name + ' ▾';
+  $('foot').textContent = demo ? 'Démonstration' : 'Connecté : ' + ME.name;
   if (openId) { const sc = $('pan').scrollTop; panel(); $('pan').scrollTop = sc; }
 }
-const close = () => { openId = null; $('ov').classList.remove('on'); render(); };
-document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; render(); } });
+const close = () => { flushActive(); openId = null; $('ov').classList.remove('on'); render(); };
+function leaveProject() { flushActive(); view = 'vue'; dashId = null; openId = null; render(); }
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; render(); if (b.dataset.v === 'team') refreshIdentity(); });
 $('fMe').onclick = () => { mine = true; render(); };
 $('fAll').onclick = () => { mine = false; render(); };
+document.querySelector('[aria-label="Service concerné"]').addEventListener('click', e => {
+  const b = e.target.closest('[data-svc]');
+  if (!b) return;
+  svc = b.dataset.svc || '';
+  render();
+});
 $('newP').onclick = async () => {
   try { const p = await store.create({ titre: 'Nouveau projet', resp: ME.name, membres: [], desc: '', attendus: [], etapes: [], reunions: [], fin: off(60), couleur: P.length % COLS.length }); P.unshift(p); dashId = p.id; view = 'dash'; openId = null; render(); setTimeout(() => { const t = $('db-ti'); t && t.select(); }, 60); }
   catch (e) { toast(e.message); }
 };
 $('acct').onclick = () => {
-  $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwf"><h2 style="font-size:22px">Mon compte</h2><p class="note" style="margin:0">${esc(ME.name)} · ${esc(ME.email)}</p>
-  ${demo ? '<p class="note">Mode démonstration.</p>' : `<div><label class="f" for="pc">Mot de passe actuel</label><input type="password" id="pc" autocomplete="current-password" required></div><div><label class="f" for="pn">Nouveau mot de passe (10 caractères min.)</label><input type="password" id="pn" minlength="10" autocomplete="new-password" required></div><div class="err" id="perr"></div><button class="btn mar" type="submit">Changer le mot de passe</button>`}
-  <div style="display:flex;gap:8px">${demo ? '' : '<button class="btn" type="button" id="logout">Se déconnecter</button>'}<button class="btn" type="button" id="mclose">Fermer</button></div></form></div>`;
+  const R = { admin: 'Administrateur', membre: 'Membre', invite: 'Invité' };
+  $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox"><h2 style="font-size:22px">Mon accès</h2><p class="note" style="margin:0">${esc(ME.name)} · ${esc(R[ME.role] || ME.role)}</p>
+  ${demo ? '<p class="note">Mode démonstration.</p>' : '<p class="note">Vous êtes entré avec votre lien personnel.</p>'}
+  <div style="display:flex;gap:8px">${demo ? '' : '<button class="btn" type="button" id="logout">Se déconnecter</button>'}<button class="btn" type="button" id="mclose">Fermer</button></div></div></div>`;
 };
 $('modal').addEventListener('click', async e => {
   const act = e.target.closest('[data-act]');
   if (act && (act.dataset.act === 'pj-dl' || act.dataset.act === 'pj-prev')) { e.stopPropagation(); await onFileAct(act); return; }
+  if (e.target.id === 'copyLien') { const el = $('lienOut'); if (el) await copyText(el.value); return; }
   if (e.target.id === 'mbg' || e.target.id === 'mclose') { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   if (e.target.id === 'logout') { await call('POST', '/api/logout').catch(() => {}); $('modal').innerHTML = ''; showLogin(); }
-});
-$('modal').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (e.target.id === 'pwf') { try { await call('POST', '/api/password', { current: $('pc').value, next: $('pn').value }); $('modal').innerHTML = ''; toast('Mot de passe modifié.'); } catch (err) { $('perr').textContent = err.message; } }
-  if (e.target.id === 'pwr') { try { await call('PUT', '/api/users/' + e.target.dataset.id, { password: $('rpw').value }); $('modal').innerHTML = ''; toast('Mot de passe provisoire enregistré.'); } catch (err) { $('perr').textContent = err.message; } }
 });
 async function removeProject(id) {
   await saving;
@@ -715,8 +791,23 @@ app.addEventListener('click', async e => {
   if (id === 'reset') { Demo.reset(); refresh(); }
   if (id === 'dlpdf') saveBlob('synthese-pole-' + (synDate || TODAY) + '.pdf', new Blob([Pdf.bytes(syntheseDoc())], { type: 'application/pdf' }));
   if (id === 'sendNow') { try { await call('POST', '/api/brief/send'); toast('Brief envoyé sur Slack.'); } catch (err) { toast(err.message); } }
-  const pw = e.target.dataset.pw;
-  if (pw) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); $('modal').innerHTML = `<div class="modal" id="mbg"><form class="mbox" id="pwr" data-id="${esc(pw)}"><h2 style="font-size:22px">Nouveau mot de passe provisoire</h2><input type="text" id="rpw" minlength="10" required aria-label="Mot de passe provisoire"><div class="err" id="perr"></div><div style="display:flex;gap:8px"><button class="btn mar" type="submit">Enregistrer</button><button class="btn" type="button" id="mclose">Annuler</button></div></form></div>`; }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    if (demo) return toast('Mode démonstration : les liens ne connectent pas au serveur.');
+    await copyText(fullLien(copy.dataset.copy));
+    return;
+  }
+  const regen = e.target.closest('[data-regen]');
+  if (regen) {
+    if (demo) return toast('Mode démonstration : comptes non modifiables.');
+    if (!confirm('Le lien actuel ne fonctionnera plus. La personne devra ouvrir le nouveau.')) return;
+    try {
+      const r = await call('PUT', '/api/users/' + regen.dataset.regen, { regen: true });
+      USERS = await Api.users(); render();
+      const u = USERS.find(x => x.id === regen.dataset.regen);
+      showLien(u ? u.name : 'cette personne', r.user.lien);
+    } catch (err) { toast(err.message); }
+  }
 });
 app.addEventListener('input', e => { if (window.Dashboard && window.Dashboard.onInput(e)) return; });
 async function onFileAct(act) {
@@ -749,16 +840,33 @@ app.addEventListener('change', e => {
 });
 app.addEventListener('submit', async e => {
   e.preventDefault();
-  if (e.target.id === 'addU') { if (demo) return toast('Mode démonstration : comptes non modifiables.'); try { await call('POST', '/api/users', { name: $('un').value, email: $('ue').value, role: $('ur').value, password: $('up').value }); toast('Compte créé.'); USERS = await Api.users(); render(); } catch (err) { toast(err.message); } }
+  if (e.target.id === 'addU') {
+    if (demo) return toast('Mode démonstration : comptes non modifiables.');
+    try {
+      const r = await call('POST', '/api/users', { name: $('un').value, role: $('ur').value });
+      USERS = await Api.users(); render();
+      showLien(r.user.name, r.user.lien);
+    } catch (err) { toast(err.message); }
+  }
 });
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('modal').innerHTML) { if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; } $('modal').innerHTML = ''; }
   else if (openId) close();
-  else if (view === 'dash') { view = 'vue'; dashId = null; render(); }
+  else if (view === 'dash') leaveProject();
 });
 const pan = $('pan');
+pan.addEventListener('input', e => {
+  const t = e.target; if (!t) return;
+  const v = t.value;
+  if (t.id === 'ti') upd(p => { p.titre = v; }, { paint: false });
+  if (t.id === 'ds') upd(p => { p.desc = v; }, { paint: false });
+  if (t.id === 'rs') upd(p => { p.resp = v; }, { paint: false });
+  if (t.id === 'mb') upd(p => { p.membres = v.split(',').map(s => s.trim()).filter(Boolean); }, { paint: false });
+  if (t.id === 'saut') upd(p => { p.serviceAutre = v; }, { paint: false });
+  if (t.id === 'fn') upd(p => { p.fin = v; }, { paint: false });
+});
 pan.addEventListener('change', e => {
   const t = e.target, v = t.value;
   if (t.id === 'ti') upd(p => p.titre = v.trim() || 'Sans titre');
@@ -767,6 +875,8 @@ pan.addEventListener('change', e => {
   if (t.id === 'mb') upd(p => p.membres = v.split(',').map(s => s.trim()).filter(Boolean));
   if (t.id === 'fn' && v) upd(p => p.fin = v);
   if (t.id === 'co') upd(p => p.couleur = Number(v));
+  if (t.dataset.svcPick) upd(p => { const set = new Set(p.services || []); t.checked ? set.add(t.dataset.svcPick) : set.delete(t.dataset.svcPick); p.services = S.SERVICES.map(s => s.id).filter(id => set.has(id)); if (!set.has('autre')) p.serviceAutre = ''; });
+  if (t.id === 'saut') upd(p => { p.serviceAutre = v.trim(); });
   if (t.dataset.a) upd(p => p.attendus[+t.dataset.a].ok = t.checked);
   if (t.dataset.e) upd(p => { const x = p.etapes.find(y => y.id === t.dataset.e); x.ok = t.checked; x.doneAt = t.checked ? TODAY : ''; });
   if (t.dataset.acc) upd(p => { const a = new Set(p.acces || []); t.checked ? a.add(t.dataset.acc) : a.delete(t.dataset.acc); p.acces = [...a]; });
@@ -801,9 +911,9 @@ window.SUIVI_UI = {
   today: () => TODAY,
   project: () => P.find(x => x.id === dashId),
   me: () => ME,
-  leave() { view = 'vue'; dashId = null; openId = null; render(); },
+  leave() { leaveProject(); },
   openFiche() { openId = dashId; render(); },
-  upd(f) { if (dashId) updId(dashId, f); },
+  upd(f, opts) { if (dashId) updId(dashId, f, opts); },
   render() { render(); },
   modal(html) { $('modal').innerHTML = html; },
   colors: () => COLS,

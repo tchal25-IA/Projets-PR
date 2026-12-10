@@ -219,6 +219,10 @@
       body += `<div class="kpis"><div class="kpi gold"><b>${S.progress(p)}<small> %</small></b><span>d’avancement</span></div><div class="kpi"><b>${done}<small> / ${e.length}</small></b><span>étapes faites</span></div><div class="kpi ${late ? 'late' : ''}"><b>${late}</b><span>étapes en retard</span></div><div class="kpi"><b>${p.fin ? esc(S.fd(p.fin)) : '—'}</b><span>délai final</span></div></div>`;
       body += `<p class="note">Prochaine étape : ${n ? esc(n.t) + ' (' + esc(S.fd(n.d)) + ')' : 'aucune'}.</p>`;
     }
+    const on = new Set(p.services || []);
+    const boxes = S.SERVICES.map(s => `<label><input type="checkbox" data-svc-pick="${s.id}" ${on.has(s.id) ? 'checked' : ''}> ${esc(s.label)}</label>`).join('');
+    const autre = on.has('autre') ? `<input id="db-saut" type="text" maxlength="80" value="${esc(p.serviceAutre || '')}" placeholder="Préciser l’autre service" aria-label="Préciser l’autre service">` : '';
+    body += `<div style="margin-top:14px"><label class="f">Services concernés</label><div class="chips">${boxes}</div>${autre}</div>`;
     body += `<div class="two" style="margin-top:14px"><div><label class="f" for="db-resp">Responsable</label><input id="db-resp" type="text" value="${esc(p.resp || '')}"></div><div><label class="f" for="db-fin">Délai final</label><input id="db-fin" type="date" value="${esc(p.fin || '')}"></div><div><label class="f" for="db-mem">Membres (séparés par des virgules)</label><input id="db-mem" type="text" value="${esc((p.membres || []).join(', '))}"></div></div><div style="margin-top:12px"><label class="f" for="db-desc">Description et objectif</label><textarea id="db-desc">${esc(p.desc || '')}</textarea></div>`;
     return body;
   }
@@ -421,7 +425,7 @@
       ? `<button type="button" class="btn sm danger" data-d="del-projet-yes">Confirmer la suppression</button><button type="button" class="btn sm" data-d="del-projet-no">Annuler</button>`
       : `${role === 'invite' ? '<button type="button" class="btn sm" data-d="fiche">Fiche</button>' : `<button type="button" class="btn sm" data-d="fiche">Modifier</button><button type="button" class="btn sm ${custom ? 'mar' : ''}" data-d="custom">${custom ? 'Terminer' : 'Personnaliser'}</button>`}<button type="button" class="btn sm" data-act="synthese" data-id="${esc(p.id)}">Synthèse</button>${role === 'admin' ? '<button type="button" class="btn sm danger" data-d="del-projet">Supprimer</button>' : ''}`;
     host.innerHTML = `<div class="db-top"><button type="button" class="btn sm" data-d="back">← Tous les projets</button><div class="acts">${headActs}</div></div>
-    <div class="ph" style="border-top:4px solid ${ui.col(p)}"><div class="kick">Tableau de bord du projet</div><input class="db-ti" id="db-ti" value="${esc(p.titre)}" aria-label="Titre du projet"><div class="meta"><span class="pill s-${st.key}">${esc(st.label)}</span><span><b>${S.progress(p)} %</b></span><span>Responsable : <b>${esc(p.resp || '—')}</b></span>${p.fin ? `<span>Délai final : <b>${esc(ui.fdl(p.fin, { day: 'numeric', month: 'long', year: 'numeric' }))}</b></span>` : ''}${view ? `<span><b>${D.stats(p.tableau.demarches).termines}/${D.stats(p.tableau.demarches).cas}</b> cas</span>` : ''}</div></div>
+    <div class="ph" style="border-top:4px solid ${ui.col(p)}"><div class="kick">Tableau de bord du projet</div><input class="db-ti" id="db-ti" value="${esc(p.titre)}" aria-label="Titre du projet"><div class="meta"><span class="pill ${(p.services || []).length ? 's-run' : 's-todo'}">${esc(S.serviceLabels(p).join(' · ') || 'Service à préciser')}</span><span class="pill s-${st.key}">${esc(st.label)}</span><span><b>${S.progress(p)} %</b></span><span>Responsable : <b>${esc(p.resp || '—')}</b></span>${p.fin ? `<span>Délai final : <b>${esc(ui.fdl(p.fin, { day: 'numeric', month: 'long', year: 'numeric' }))}</b></span>` : ''}${view ? `<span><b>${D.stats(p.tableau.demarches).termines}/${D.stats(p.tableau.demarches).cas}</b> cas</span>` : ''}</div></div>
     ${ui.pjHtml ? ui.pjHtml(p) : ''}
     ${banner}${cust}${tools}${blocs.map(b => `<section class="db-bloc" id="bloc-${esc(b.id)}">${blocHead(b)}${blocBody(b, p, view)}</section>`).join('')}`;
     if (pendingSel) {
@@ -589,6 +593,8 @@
     if (t.id === 'db-ti') { ui.upd(pr => { pr.titre = t.value.trim() || 'Sans titre'; }); return true; }
     if (t.id === 'db-desc') { ui.upd(pr => { pr.desc = t.value; }); return true; }
     if (t.id === 'db-resp') { ui.upd(pr => { pr.resp = t.value.trim(); }); return true; }
+    if (t.dataset.svcPick) { ui.upd(pr => { const set = new Set(pr.services || []); t.checked ? set.add(t.dataset.svcPick) : set.delete(t.dataset.svcPick); pr.services = ui.S.SERVICES.map(s => s.id).filter(id => set.has(id)); if (!set.has('autre')) pr.serviceAutre = ''; }); return true; }
+    if (t.id === 'db-saut') { ui.upd(pr => { pr.serviceAutre = t.value.trim(); }); return true; }
     if (t.id === 'db-mem') { ui.upd(pr => { pr.membres = t.value.split(',').map(s => s.trim()).filter(Boolean); }); return true; }
     if (t.id === 'db-fin') { ui.upd(pr => { pr.fin = t.value; }); return true; }
     if (t.dataset.suite != null) {
@@ -613,12 +619,35 @@
   }
 
   function onInput(e) {
-    if (!e.target || e.target.id !== 'db-q') return false;
-    q = e.target.value;
-    focusQ = true;
-    qPos = e.target.selectionStart || q.length;
-    UI().render();
-    return true;
+    const t = e.target;
+    if (!t) return false;
+    if (t.id === 'db-q') {
+      q = t.value;
+      focusQ = true;
+      qPos = t.selectionStart || q.length;
+      UI().render();
+      return true;
+    }
+    const ui = UI();
+    if (!ui.project()) return false;
+    const quiet = { paint: false };
+    if (t.id === 'db-ti') { ui.upd(pr => { pr.titre = t.value; }, quiet); return true; }
+    if (t.id === 'db-desc') { ui.upd(pr => { pr.desc = t.value; }, quiet); return true; }
+    if (t.id === 'db-resp') { ui.upd(pr => { pr.resp = t.value; }, quiet); return true; }
+    if (t.id === 'db-saut') { ui.upd(pr => { pr.serviceAutre = t.value; }, quiet); return true; }
+    if (t.id === 'db-mem') { ui.upd(pr => { pr.membres = t.value.split(',').map(s => s.trim()).filter(Boolean); }, quiet); return true; }
+    if (t.id === 'db-fin') { ui.upd(pr => { pr.fin = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.texte) { ui.upd(pr => { const b = (pr.tableau.blocs || []).find(x => x.id === t.dataset.texte); if (b) b.corps = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.bt) { ui.upd(pr => { const b = (pr.tableau.blocs || []).find(x => x.id === t.dataset.bt); if (b) b.titre = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.ln) { ui.upd(pr => { const b = (pr.tableau && pr.tableau.blocs || []).find(x => x.id === t.dataset.ln); const line = b && b.lignes[+t.dataset.i]; if (line) line.t = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.col) { ui.upd(pr => { const b = (pr.tableau && pr.tableau.blocs || []).find(x => x.id === t.dataset.col); if (b && t.value.trim()) b.colonnes[+t.dataset.i] = t.value; }, quiet); return true; }
+    if (t.dataset && t.dataset.note) {
+      const prj = ui.project();
+      if (prj.tableau && prj.tableau.demarches) ui.upd(pr => Dem().setNote(pr.tableau.demarches, t.dataset.note, t.value), quiet);
+      return true;
+    }
+    if (t.id === 'att-new' || t.id === 'et-new' || t.id === 'et-date' || t.id === 'adj-t') return false;
+    return false;
   }
 
   document.addEventListener('submit', e => {

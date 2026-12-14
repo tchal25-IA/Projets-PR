@@ -431,7 +431,7 @@
     return {
       titre: 'Classeur démarches',
       desc: 'Reprise du classeur de démarches : chaque cas est une procédure, rangée par thème et sous-thème, suivie en quatre étapes (cahier des charges, procédures, code, tests).',
-      resp: 'Thib',
+      resp: 'Thibaud',
       membres: [],
       fin: '',
       couleur: 0,

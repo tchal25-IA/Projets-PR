@@ -6,7 +6,7 @@ La page d’accueil est le tableau de bord du pôle : feuille de route, calendri
 Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compléter (notes, listes de suivi). Le projet **Classeur démarches** y ajoute les versions de la reprise et l’arborescence thèmes / sous-thèmes / cas, avec les quatre étapes cahier des charges, procédures, code et tests. L’état importé est celui du **7 décembre 2026** (84 cas, dont 37 terminés).
 
 - **Aucune dépendance à installer** : Node.js seul (base SQLite intégrée à Node 22.13+).
-- **Accès fermé** : seuls les comptes créés par un administrateur peuvent se connecter.
+- **Accès fermé** : chaque personne entre par un lien personnel, créé dans l’onglet Équipe.
 - **Hébergement** : Railway, avec un volume pour la base et les pièces jointes.
 
 ---
@@ -16,7 +16,7 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 | Fichier | Rôle |
 |---|---|
 | `server.js` | Serveur : API, comptes, pièces jointes, envoi Slack planifié |
-| `public/index.html` | Interface (charte Planifique). Sans serveur, elle s'ouvre en **mode démonstration** |
+| `public/index.html` | Interface (charte Planifique). L’entrée se fait par un lien d’accès |
 | `public/brief.js` | Règles partagées : statuts, brief Slack, texte de la synthèse, résumé des réunions |
 | `public/pdf.js` | Génération du PDF de synthèse |
 | `public/demarches.js` | Classeur démarches : thèmes, cas, versions, nettoyage des données |
@@ -30,15 +30,11 @@ Chaque projet ouvre ensuite **son** tableau de bord, à réordonner et à compl�
 
 ---
 
-## 2. Regarder l’outil sans compte
+## 2. Lancer en local
 
 Le code est sur GitHub : https://github.com/tchal25-IA/Projets-PR
 
-Pour l’essai, aucun mot de passe n’est nécessaire. Après `npm run dev`, ouvrez http://localhost:3000 et cliquez **Ouvrir sans compte**, ou allez directement sur http://localhost:3000/?demo=1.
-
-La démonstration charge le classeur démarches au 7 décembre 2026 et des projets d’exemple. Ce que vous modifiez reste dans le navigateur. Ce n’est pas encore le site Railway : le déploiement attend votre validation.
-
-Le compte administrateur (`thib@planifique.example` / `Planifique-2026`) ne sert que si vous voulez la base locale du serveur. `npm run dev` crée alors le fichier `.env` (ignoré par Git). Pour repartir de zéro, supprimez le dossier `data/`.
+`npm run dev` prépare le fichier `.env` (ignoré par Git). Au premier démarrage, le journal du serveur affiche le lien administrateur : `LIEN_ADMINISTRATEUR /acces/…`. Ouvrez ce lien. Pour repartir de zéro, supprimez le dossier `data/`.
 
 ```bash
 git clone https://github.com/tchal25-IA/Projets-PR.git
@@ -52,7 +48,7 @@ Node.js **v22.13 ou plus** est requis. Aucun `npm install`.
 
 ## 3. Dépôt GitHub
 
-Railway déploiera plus tard depuis ce même dépôt. Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales. Chaque modification se fait par commit, puis poussée sur `main`.
+Le fichier `.gitignore` empêche l'envoi du `.env` et des données locales. Chaque modification se fait par commit, puis poussée sur `main`.
 
 ---
 
@@ -65,18 +61,19 @@ Railway déploiera plus tard depuis ce même dépôt. Le fichier `.gitignore` em
 | Variable | Valeur |
 |---|---|
 | `SESSION_SECRET` | 64 caractères aléatoires, **différents** de votre `.env` local : `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `ADMIN_EMAIL` / `ADMIN_NAME` / `ADMIN_PASSWORD` | Votre vrai compte administrateur. Ne reprenez pas le mot de passe local : le dépôt est public, et ce mot de passe n'est lu qu'au premier démarrage. |
+| `ADMIN_NAME` | Nom du premier lien administrateur, par exemple `Thib`. Lu seulement si la base est vide. |
+| `ADMIN_LINK_TOKEN` | Facultatif. Jeton du premier lien si vous voulez le choisir vous-même. Sinon le serveur en génère un et l'écrit dans les journaux : `LIEN_ADMINISTRATEUR`. |
 | `DATA_DIR` | `/data` (déjà fixé par le Dockerfile) |
-| `SLACK_WEBHOOK_URL` | URL du webhook Slack (section 5) |
+| `SLACK_WEBHOOK_URL` | Laisser vide tant que le webhook Slack n'est pas créé (section 5) |
 | `BRIEF_TIME` | `07:30` |
 | `BRIEF_DAYS` | `1,2,3,4,5` |
-| `APP_URL` | L'adresse publique Railway (étape 4) |
+| `APP_URL` | L'adresse publique Railway (étape 4), utilisée plus tard dans le brief Slack |
 
 4. **Settings → Networking → Generate Domain** pour obtenir l'adresse `https://…up.railway.app`, puis renseignez-la dans `APP_URL`.
 5. Gardez **une seule instance** (`numReplicas: 1`, déjà réglé) : la base SQLite et l'envoi du brief en dépendent.
-6. Ouvrez l'adresse, connectez-vous, puis allez dans l'onglet **Équipe** pour créer les comptes :
-   - **Membre** : votre responsable, qui voit tous les projets ;
-   - **Invité** : les collègues ponctuels, qui ne voient que les projets que vous leur ouvrez dans la fiche projet.
+6. Ouvrez le lien administrateur (`https://…up.railway.app/acces/…`, visible dans les journaux au premier démarrage). Dans l'onglet **Équipe**, créez un lien par personne et envoyez-le en message privé :
+   - **Membre** : voit tous les projets ;
+   - **Invité** : ne voit que les projets ouverts pour lui dans la fiche projet.
 
 Chaque mise à jour poussée sur GitHub (Commit puis Sync dans Cursor) redéploie automatiquement l'outil.
 
@@ -136,8 +133,8 @@ Les cases modifiées sont enregistrées avec le projet. Le brief Slack et la syn
 ## 8. Sécurité : ce qui est en place et ce qui reste à valider avec l'IT
 
 **En place**
-- **Mots de passe et sessions** : mots de passe chiffrés (scrypt), session par cookie signé (`HttpOnly`, `SameSite`, `Secure` en production), 10 tentatives de connexion maximum par quart d'heure.
-- **Droits** : contrôlés côté serveur. Un invité ne voit que les projets ouverts pour lui, y compris leurs pièces jointes. Seul un administrateur supprime un projet ou gère les comptes.
+- **Liens et sessions** : chaque personne a un lien secret. L'ouvrir pose un cookie de session signé (`HttpOnly`, `SameSite`, `Secure` en production) pendant 14 jours, puis l'adresse affichée ne contient plus le lien. Un nouveau lien coupe l'ancien et les sessions déjà ouvertes avec lui. 10 essais invalides maximum par quart d'heure.
+- **Droits** : contrôlés côté serveur. Un invité ne voit que les projets ouverts pour lui, y compris leurs pièces jointes. Seul un administrateur supprime un projet ou crée les liens.
 - **En-têtes de sécurité** : CSP stricte, protection contre l'intégration dans une autre page, et en-tête obligatoire sur toutes les écritures (anti-CSRF).
 - **Journal** : chaque action (connexion, création, modification, fichier) est tracée et consultable via `/api/journal` (administrateur).
 

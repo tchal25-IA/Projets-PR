@@ -39,7 +39,7 @@ Disposer d'un outil unique, partagé entre Thib (chef de projet pôle retraite) 
    - téléchargement de l'export CSV (une ligne par étape, séparateur « ; » pour Excel) et du brief en .txt ;
    - envoi manuel du brief sur Slack.
 6. **Envoi Slack automatique** les jours ouvrés à 7h30, heure de Genève, via un webhook entrant.
-7. **Équipe** : création des comptes, changement de rôle, désactivation, mot de passe provisoire. Chacun change son mot de passe depuis « Mon compte ».
+7. **Équipe** : création d’un lien d’accès par personne (nom et rôle), copie du lien, désactivation, nouveau lien qui remplace l’ancien. Il n’y a pas d’identifiant ni de mot de passe.
 8. **Conflits d'édition** : si deux personnes modifient le même projet en même temps, la seconde est prévenue et la fiche est rechargée.
 9. **Tableau de bord par projet** : blocs réordonnables et masquables (synthèse, attendus, étapes, réunions), notes libres et listes de suivi à colonnes.
 10. **Classeur démarches** : versions figées, thèmes, sous-thèmes et cas, chacun suivi sur quatre étapes (cahier des charges, procédures, code, tests). L’état du 7 décembre 2026 est la version « Reprise 1 ». L’avancement des cas alimente le statut, le brief et l’export CSV.
@@ -79,6 +79,6 @@ Copiez la demande dans le chat de Cursor (mode Agent) ; les règles `.cursor/rul
 5. **Historique par projet** : « Affiche dans la fiche projet le journal des modifications (qui, quoi, quand). »
 
 ## 6. Points ouverts
-- Mode de connexion définitif : mot de passe ou Microsoft 365, à décider.
+- Mode de connexion actuel : lien personnel à partager. Microsoft 365 reste une évolution possible.
 - Validation IT : hébergement Railway (région européenne) et pièces jointes stockées sur le volume.
 - Nom et membres du canal Slack privé.

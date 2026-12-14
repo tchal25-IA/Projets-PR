@@ -12,6 +12,38 @@
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const fd = s => { const d = new Date(pd(s)); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
   const fdj = s => { const d = new Date(pd(s)); return JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  const SERVICES = [
+    { id: 'planification', label: 'Service Planification' },
+    { id: 'suivi', label: 'Service Suivi' },
+    { id: 'demarches', label: 'Service Démarches' },
+    { id: 'autre', label: 'Autre service' }
+  ];
+  function serviceLabels(p) {
+    const ids = Array.isArray(p && p.services) ? p.services : [];
+    return SERVICES.filter(s => ids.includes(s.id)).map(s => (s.id === 'autre' && p.serviceAutre) ? ('Autre : ' + p.serviceAutre) : s.label);
+  }
+
+  /* Même personne : nom complet, prénom, ou prénom raccourci (Thib et Thibaud). */
+  function cleNom(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function prenomProche(a, b) {
+    if (!a || !b || a === b) return a === b && !!a;
+    const court = a.length <= b.length ? a : b;
+    const long = a.length <= b.length ? b : a;
+    return court.length >= 4 && long.startsWith(court);
+  }
+  function memePersonne(a, b) {
+    const x = cleNom(a).split(' ').filter(Boolean);
+    const y = cleNom(b).split(' ').filter(Boolean);
+    if (!x.length || !y.length) return false;
+    if (x.join(' ') === y.join(' ')) return true;
+    return prenomProche(x[0], y[0]);
+  }
+  /* Le projet concerne la personne si elle en est responsable ou membre. */
+  function implique(p, nom) {
+    return [p && p.resp].concat((p && p.membres) || []).some(x => memePersonne(x, nom));
+  }
 
   /* Stats du classeur démarches, si le projet en porte un. */
   function binderLib() {
@@ -93,6 +125,7 @@
     const etapes = (p.etapes || []).slice().sort((a, c) => (a.d < c.d ? -1 : 1));
     const lines = [
       `Synthèse · ${p.titre} — ${fdj(today)}`,
+      `Services : ${serviceLabels(p).join(', ') || '—'}`,
       `Responsable : ${p.resp || '—'} · membres : ${(p.membres || []).join(', ') || '—'}`,
       `Statut : ${status(p, today).label} · avancement ${progress(p)} %${p.fin ? ' · délai final ' + fd(p.fin) : ''}`,
       '',
@@ -110,13 +143,62 @@
     return lines.join('\n');
   }
 
-  /* Résumé par règles (sans IA) : lignes « Décision : » et « Action … ». */
+  /* Compte-rendu : le récit garde ses lignes. Décisions et actions sont à part. */
+  const MOIS_CR = { janvier: 1, janv: 1, fevrier: 2, fevr: 2, mars: 3, avril: 4, avr: 4, mai: 5, juin: 6, juillet: 7, juil: 7, aout: 8, septembre: 9, sept: 9, octobre: 10, oct: 10, novembre: 11, nov: 11, decembre: 12, dec: 12 };
+  function sansAccent(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function isoJour(y, m, d) {
+    const yy = Number(y), mm = Number(m), dd = Number(d);
+    if (!yy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+    return String(yy).padStart(4, '0') + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  }
+  function dateDansTexte(texte, repli) {
+    const s = sansAccent(texte);
+    let m = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (m) return m[0];
+    m = s.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/);
+    if (m) return isoJour(m[3], m[2], m[1]);
+    m = s.match(/\b(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})\b/);
+    if (m && MOIS_CR[m[2]]) return isoJour(m[3], MOIS_CR[m[2]], m[1]);
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(repli || '')) ? repli : '';
+    if (!base) return '';
+    const an = Number(base.slice(0, 4));
+    const mois = Number(base.slice(5, 7));
+    const annee = mois >= 2 ? an + 1 : an;
+    if (/a partir de janvier/.test(s)) return isoJour(annee, 1, 5);
+    if (/apres le 15 janvier/.test(s)) return isoJour(annee, 1, 16);
+    if (/\bfait\b/.test(s)) return base;
+    return '';
+  }
+  function compteRendu(notes) {
+    const lignes = [];
+    const decisions = [];
+    const actions = [];
+    String(notes || '').split('\n').forEach(raw => {
+      const s = raw.trim().replace(/\.$/, '');
+      if (/^d[ée]cision\b/i.test(s)) decisions.push(s.replace(/^d[ée]cision\s*:?\s*/i, ''));
+      else if (/^actions?\b/i.test(s)) actions.push(s.replace(/^actions?\s*:?\s*/i, ''));
+      else lignes.push(raw.replace(/\s+$/, ''));
+    });
+    while (lignes.length && !lignes[0].trim()) lignes.shift();
+    while (lignes.length && !lignes[lignes.length - 1].trim()) lignes.pop();
+    return { lignes, decisions, actions };
+  }
+  function tachesDeCompteRendu(notes, dateReunion) {
+    return compteRendu(notes).actions.map(a => {
+      const fait = /\bfait\b/i.test(sansAccent(a));
+      const d = dateDansTexte(a, dateReunion);
+      if (!d) return null;
+      return { t: a.slice(0, 300), d, ok: fait, doneAt: fait ? d : '' };
+    }).filter(Boolean);
+  }
   function summarize(notes) {
-    const L = String(notes || '').split('\n').map(s => s.trim().replace(/\.$/, '')).filter(Boolean);
-    const D = L.filter(s => /^d[ée]cision/i.test(s)).map(s => s.replace(/^d[ée]cision\s*:?\s*/i, ''));
-    const A = L.filter(s => /^action/i.test(s)).map(s => s.replace(/^actions?\s*:?\s*/i, ''));
-    const R = L.filter(s => !/^(d[ée]cision|action)/i.test(s));
-    return [R.length ? 'Contexte : ' + R.join(' ') : '', D.length ? 'Décisions : ' + D.join(' ; ') : '', A.length ? 'Actions : ' + A.join(' ; ') : ''].filter(Boolean).join('\n');
+    const c = compteRendu(notes);
+    const parts = [];
+    const corps = c.lignes.join('\n').trim();
+    if (corps) parts.push(corps);
+    if (c.decisions.length) parts.push('Décisions\n' + c.decisions.map(d => '• ' + d).join('\n'));
+    if (c.actions.length) parts.push('Actions\n' + c.actions.map(a => '• ' + a).join('\n'));
+    return parts.join('\n\n');
   }
 
   /* Export CSV (séparateur ; pour Excel FR/CH, BOM UTF-8).
@@ -124,10 +206,10 @@
   function buildCSV(projects, today) {
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const yn = v => (v ? 'oui' : 'non');
-    const rows = [['Projet', 'Responsable', 'Membres', 'Statut', 'Avancement %', 'Délai final', 'Étape', 'Échéance étape', 'Étape faite', 'CDC', 'Procédures', 'Code', 'Tests', 'Suite']];
+    const rows = [['Projet', 'Services', 'Responsable', 'Membres', 'Statut', 'Avancement %', 'Délai final', 'Étape', 'Échéance étape', 'Étape faite', 'CDC', 'Procédures', 'Code', 'Tests', 'Suite']];
     const lib = binderLib();
     projects.forEach(p => {
-      const base = [p.titre, p.resp, (p.membres || []).join(', '), status(p, today).label, progress(p), p.fin || ''];
+      const base = [p.titre, serviceLabels(p).join(', '), p.resp, (p.membres || []).join(', '), status(p, today).label, progress(p), p.fin || ''];
       const e = (p.etapes || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1));
       const push = (etape, echeance, fait, stages, suite) => rows.push(base.concat([etape, echeance, fait, stages[0], stages[1], stages[2], stages[3], suite || '']));
       if (!e.length) push('', '', '', ['', '', '', ''], '');
@@ -179,6 +261,7 @@
     const n = nextStep(p);
     const etapes = (p.etapes || []).slice().sort((a, c) => (a.d < c.d ? -1 : 1));
     const blocs = [
+      { k: 'p', t: `Services : ${serviceLabels(p).join(', ') || '—'}` },
       { k: 'p', t: `Responsable : ${p.resp || '—'} · membres : ${(p.membres || []).join(', ') || '—'}` },
       { k: 'p', t: `Statut : ${status(p, today).label} · avancement ${progress(p)} %${p.fin ? ' · délai final ' + fd(p.fin) : ''}` }
     ];
@@ -193,5 +276,5 @@
     return { titre: p.titre || 'Projet', sousTitre: 'Synthèse au ' + fdj(today), blocs };
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, buildCSV, binderStats };
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, compteRendu, tachesDeCompteRendu, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
 });

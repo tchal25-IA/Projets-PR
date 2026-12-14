@@ -143,13 +143,62 @@
     return lines.join('\n');
   }
 
-  /* Résumé par règles (sans IA) : lignes « Décision : » et « Action … ». */
+  /* Compte-rendu : le récit garde ses lignes. Décisions et actions sont à part. */
+  const MOIS_CR = { janvier: 1, janv: 1, fevrier: 2, fevr: 2, mars: 3, avril: 4, avr: 4, mai: 5, juin: 6, juillet: 7, juil: 7, aout: 8, septembre: 9, sept: 9, octobre: 10, oct: 10, novembre: 11, nov: 11, decembre: 12, dec: 12 };
+  function sansAccent(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function isoJour(y, m, d) {
+    const yy = Number(y), mm = Number(m), dd = Number(d);
+    if (!yy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+    return String(yy).padStart(4, '0') + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  }
+  function dateDansTexte(texte, repli) {
+    const s = sansAccent(texte);
+    let m = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (m) return m[0];
+    m = s.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/);
+    if (m) return isoJour(m[3], m[2], m[1]);
+    m = s.match(/\b(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})\b/);
+    if (m && MOIS_CR[m[2]]) return isoJour(m[3], MOIS_CR[m[2]], m[1]);
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(repli || '')) ? repli : '';
+    if (!base) return '';
+    const an = Number(base.slice(0, 4));
+    const mois = Number(base.slice(5, 7));
+    const annee = mois >= 2 ? an + 1 : an;
+    if (/a partir de janvier/.test(s)) return isoJour(annee, 1, 5);
+    if (/apres le 15 janvier/.test(s)) return isoJour(annee, 1, 16);
+    if (/\bfait\b/.test(s)) return base;
+    return '';
+  }
+  function compteRendu(notes) {
+    const lignes = [];
+    const decisions = [];
+    const actions = [];
+    String(notes || '').split('\n').forEach(raw => {
+      const s = raw.trim().replace(/\.$/, '');
+      if (/^d[ée]cision\b/i.test(s)) decisions.push(s.replace(/^d[ée]cision\s*:?\s*/i, ''));
+      else if (/^actions?\b/i.test(s)) actions.push(s.replace(/^actions?\s*:?\s*/i, ''));
+      else lignes.push(raw.replace(/\s+$/, ''));
+    });
+    while (lignes.length && !lignes[0].trim()) lignes.shift();
+    while (lignes.length && !lignes[lignes.length - 1].trim()) lignes.pop();
+    return { lignes, decisions, actions };
+  }
+  function tachesDeCompteRendu(notes, dateReunion) {
+    return compteRendu(notes).actions.map(a => {
+      const fait = /\bfait\b/i.test(sansAccent(a));
+      const d = dateDansTexte(a, dateReunion);
+      if (!d) return null;
+      return { t: a.slice(0, 300), d, ok: fait, doneAt: fait ? d : '' };
+    }).filter(Boolean);
+  }
   function summarize(notes) {
-    const L = String(notes || '').split('\n').map(s => s.trim().replace(/\.$/, '')).filter(Boolean);
-    const D = L.filter(s => /^d[ée]cision/i.test(s)).map(s => s.replace(/^d[ée]cision\s*:?\s*/i, ''));
-    const A = L.filter(s => /^action/i.test(s)).map(s => s.replace(/^actions?\s*:?\s*/i, ''));
-    const R = L.filter(s => !/^(d[ée]cision|action)/i.test(s));
-    return [R.length ? 'Contexte : ' + R.join(' ') : '', D.length ? 'Décisions : ' + D.join(' ; ') : '', A.length ? 'Actions : ' + A.join(' ; ') : ''].filter(Boolean).join('\n');
+    const c = compteRendu(notes);
+    const parts = [];
+    const corps = c.lignes.join('\n').trim();
+    if (corps) parts.push(corps);
+    if (c.decisions.length) parts.push('Décisions\n' + c.decisions.map(d => '• ' + d).join('\n'));
+    if (c.actions.length) parts.push('Actions\n' + c.actions.map(a => '• ' + a).join('\n'));
+    return parts.join('\n\n');
   }
 
   /* Export CSV (séparateur ; pour Excel FR/CH, BOM UTF-8).
@@ -227,5 +276,5 @@
     return { titre: p.titre || 'Projet', sousTitre: 'Synthèse au ' + fdj(today), blocs };
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, compteRendu, tachesDeCompteRendu, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
 });

@@ -137,6 +137,12 @@ textarea{min-height:90px;resize:vertical}
 .meet pre{white-space:pre-wrap;font:14.5px/1.5 var(--sans);margin:8px 0 0}
 .res{background:var(--creme);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14.5px}
 .res b{color:var(--orf);font-size:13px}
+.cr{display:grid;gap:12px;margin-top:12px}
+.cr p{margin:0;white-space:pre-wrap;font-size:14.5px;line-height:1.5}
+.cr h4{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--orf)}
+.cr ul{margin:4px 0 0;padding-left:1.15em}
+.cr li{margin:3px 0}
+.caps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .files{display:flex;flex-wrap:wrap;gap:8px}
 .file{border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;font-size:14px;display:flex;gap:6px;align-items:center;background:var(--bleu2)}
 .file a{color:var(--marine);font-weight:600;text-decoration:none}
@@ -569,6 +575,49 @@ function saveBlob(name, blob) {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   catch (e) { toast('Téléchargement impossible ici.'); }
 }
+function reunionCorps(r, pid) {
+  const c = S.compteRendu(r.notes || '');
+  const paras = [];
+  let buf = [];
+  const flush = () => { if (buf.length) { paras.push(buf.join('\n')); buf = []; } };
+  c.lignes.forEach(l => { if (!String(l).trim()) flush(); else buf.push(String(l).trim()); });
+  flush();
+  const corps = paras.map(t => `<p>${esc(t)}</p>`).join('');
+  const dec = c.decisions.length ? `<div><h4>Décisions</h4><ul>${c.decisions.map(d => `<li>${esc(d)}</li>`).join('')}</ul></div>` : '';
+  const act = c.actions.length ? `<div><h4>Actions</h4><ul>${c.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
+  const caps = (r.captures || []).map(f => `<button type="button" class="btn sm" data-act="pj-prev" data-id="${esc(f.id)}" data-pid="${esc(pid)}">${esc(f.n)}</button>`).join('');
+  const synthese = (corps || dec || act) ? `<div class="cr">${corps}${dec}${act}</div>` : (r.resume ? `<div class="res"><pre>${esc(r.resume)}</pre></div>` : '');
+  return synthese + (caps ? `<div class="caps">${caps}</div>` : '');
+}
+async function enregistrerCompteRendu(id, opts) {
+  const p = P.find(x => x.id === id);
+  if (!p) return;
+  const files = opts.files || [];
+  const captures = (opts.captures || []).slice();
+  for (const f of files) {
+    if (!fileKind(f.name, f.type)) { toast(f.name + ' n’est pas une image.'); continue; }
+    if (f.size > 20 * 1024 * 1024) { toast(f.name + ' dépasse 20 Mo.'); continue; }
+    const n = await store.upload(p.id, f);
+    const curp = P.find(x => x.id === id);
+    if (curp) { curp.rev = n.rev; if (n.pj) curp.pj = n.pj; }
+    const last = (n.pj || []).slice(-1)[0];
+    if (last) captures.push({ id: last.id, n: last.n });
+  }
+  const notes = String(opts.notes || '').trim();
+  if (!notes && !captures.length) { toast('Ajoutez le texte du compte-rendu ou des captures.'); return; }
+  const date = opts.date || TODAY;
+  const taches = S.tachesDeCompteRendu(notes, date);
+  updId(id, pr => {
+    pr.reunions = pr.reunions || [];
+    pr.reunions.push({ id: nid(), titre: (opts.titre || '').trim() || 'Compte-rendu', d: date, part: (opts.part || '').trim(), notes, resume: S.summarize(notes), captures });
+    pr.etapes = pr.etapes || [];
+    taches.forEach(t => pr.etapes.push({ id: nid(), t: t.t, d: t.d, ok: t.ok, doneAt: t.doneAt }));
+  });
+  const msg = captures.length && !notes
+    ? 'Captures enregistrées. Collez le texte, ou envoyez les images dans la conversation pour les tâches.'
+    : 'Compte-rendu enregistré' + (taches.length ? ', ' + taches.length + ' tâche(s) ajoutée(s).' : '.');
+  toast(msg);
+}
 function pjHtml(p) {
   const files = p.pj || [];
   const rows = files.map(f => `<span class="file"><span>${esc(f.n)}</span> <small class="np">${Math.max(1, Math.round((f.s || 1) / 1024))} Ko</small> <button type="button" class="btn sm" data-act="pj-prev" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Aperçu</button> <button type="button" class="btn sm" data-act="pj-dl" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Télécharger</button></span>`).join('');
@@ -696,11 +745,13 @@ function panel() {
   <div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input type="text" id="na" placeholder="Nouveau livrable attendu"><button class="btn" id="aa">Ajouter</button></div></div>
   <div class="blk"><h3>Étapes et délais <small>${(p.etapes || []).filter(e => e.ok).length}/${(p.etapes || []).length} faite(s)</small></h3>${(p.etapes || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)).map(e => { const n = S.days(e.d, TODAY); return `<div class="chk ${e.ok ? 'done' : ''}"><input type="checkbox" data-e="${esc(e.id)}" ${e.ok ? 'checked' : ''} aria-label="Étape faite"><span>${esc(e.t)}</span><time class="${!e.ok && n < 0 ? 'late' : ''}">${esc(S.fd(e.d))} · ${rel(n)}</time><button class="x" data-de="${esc(e.id)}" aria-label="Supprimer">×</button></div>`; }).join('') || '<p class="empty">Aucune étape.</p>'}
   <div class="add"><input type="text" id="ne" placeholder="Nouvelle étape"><input type="date" id="nd" value="${off(14)}" aria-label="Date de l'étape"><button class="btn" id="ae">Ajouter</button></div></div>
-  <div class="blk"><h3>Réunions et points d'étape <small>${(p.reunions || []).length}</small></h3>${(p.reunions || []).slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map(r => `<div class="meet"><header><span>${esc(r.titre)}</span><span class="np">${r.d ? esc(fdl(r.d, { day: 'numeric', month: 'long', year: 'numeric' })) : ''} · ${esc(r.part)}</span></header><pre>${esc(r.notes)}</pre>
-   ${r.resume ? `<div class="res"><b>RÉSUMÉ</b><pre>${esc(r.resume)}</pre></div>` : `<button class="btn sm" data-sum="${esc(r.id)}" style="margin-top:10px">Résumer (décisions et actions)</button>`}</div>`).join('') || '<p class="empty">Aucune réunion enregistrée.</p>'}
-  <details style="margin-top:8px"><summary class="btn sm" style="display:inline-block">+ Rédiger un compte rendu</summary><div style="margin-top:12px;display:grid;gap:10px">
-  <div class="two"><div><label class="f" for="rt">Titre</label><input type="text" id="rt" value="Point d'étape"></div><div><label class="f" for="rd">Date</label><input type="date" id="rd" value="${TODAY}"></div><div><label class="f" for="rp">Participants</label><input type="text" id="rp" value="${esc(ME.name)}"></div></div>
-  <div><label class="f" for="rn">Notes : une ligne par point, commencez par « Décision : » ou « Action Nom : » pour le résumé</label><textarea id="rn"></textarea></div><div><button class="btn mar" id="ar">Enregistrer la réunion</button></div></div></details></div>
+  <div class="blk"><h3>Réunions et points d'étape <small>${(p.reunions || []).length}</small></h3>${(p.reunions || []).slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map(r => `<div class="meet"><header><span>${esc(r.titre)}</span><span class="np">${r.d ? esc(fdl(r.d, { day: 'numeric', month: 'long', year: 'numeric' })) : ''} · ${esc(r.part)}</span></header>${reunionCorps(r, p.id)}</div>`).join('') || '<p class="empty">Aucune réunion enregistrée.</p>'}
+  ${invite ? '' : `<details style="margin-top:8px" open><summary class="btn sm" style="display:inline-block">Ajouter des captures</summary><div style="margin-top:12px;display:grid;gap:10px">
+  <div class="two"><div><label class="f" for="rt">Titre</label><input type="text" id="rt" value="Compte-rendu"></div><div><label class="f" for="rd">Date</label><input type="date" id="rd" value="${TODAY}"></div><div><label class="f" for="rp">Participants</label><input type="text" id="rp" value="${esc(ME.name)}"></div></div>
+  <label class="drop" id="drop-cr" for="rf">Captures d'écran du compte-rendu, PNG ou JPEG<input type="file" id="rf" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
+  <div><label class="f" for="rn">Texte. Une ligne « Décision : … ». Une ligne « Action Prénom : … », avec une date, devient une tâche.</label><textarea id="rn"></textarea></div>
+  <div><button class="btn mar" id="ar" type="button">Enregistrer la synthèse et les tâches</button></div>
+  <p class="note">Le site conserve les captures. Il ne lit pas le texte qui est dans l'image : collez le compte-rendu, ou envoyez les captures dans la conversation.</p></div></details>`}</div>
   <div class="blk"><h3>Pièces jointes <small>${(p.pj || []).length}</small></h3><div class="files">${(p.pj || []).map(f => `<span class="file"><span>${esc(f.n)}</span> <small class="np">${Math.max(1, Math.round((f.s || 1) / 1024))} Ko</small> <button type="button" class="btn sm" data-act="pj-prev" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Aperçu</button> <button type="button" class="btn sm" data-act="pj-dl" data-id="${esc(f.id)}" data-pid="${esc(p.id)}">Télécharger</button>${invite ? '' : `<button class="x" data-dp="${esc(f.id)}" aria-label="Retirer">×</button>`}</span>`).join('') || '<p class="empty">Aucune pièce jointe.</p>'}</div>
   <label class="drop" id="drop" for="fi">Déposez des fichiers ici ou cliquez pour choisir (20 Mo max. par fichier)<input type="file" id="fi" multiple hidden></label>${demo ? '<p class="note">Démonstration : seul le nom du fichier est conservé.</p>' : ''}</div>
   ${invite ? '' : `<div class="blk" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="arc">${p.archive ? 'Désarchiver' : 'Archiver le projet'}</button>${admin ? '<button class="btn danger" id="dl">Supprimer le projet</button>' : ''}</div>`}
@@ -890,7 +941,7 @@ pan.addEventListener('click', async e => {
   if (t.id === 'cl') return close();
   if (t.id === 'aa' && $('na').value.trim()) upd(p => p.attendus.push({ t: $('na').value.trim(), ok: false }));
   if (t.id === 'ae' && $('ne').value.trim() && $('nd').value) upd(p => p.etapes.push({ id: nid(), t: $('ne').value.trim(), d: $('nd').value, ok: false }));
-  if (t.id === 'ar' && $('rn').value.trim()) upd(p => p.reunions.push({ id: nid(), titre: $('rt').value.trim() || 'Réunion', d: $('rd').value || TODAY, part: $('rp').value.trim(), notes: $('rn').value.trim(), resume: S.summarize($('rn').value) }));
+  if (t.id === 'ar') enregistrerCompteRendu(cur().id, { titre: $('rt').value, date: $('rd').value || TODAY, part: $('rp').value, notes: $('rn').value, files: $('rf') ? [...$('rf').files] : [] });
   if (d.sum) upd(p => { const r = p.reunions.find(x => x.id === d.sum); r.resume = S.summarize(r.notes) || 'Aucune décision ni action repérée.'; });
   if (d.da) upd(p => p.attendus.splice(+d.da, 1));
   if (d.de) upd(p => p.etapes = p.etapes.filter(x => x.id !== d.de));
@@ -916,6 +967,17 @@ window.SUIVI_UI = {
   upd(f, opts) { if (dashId) updId(dashId, f, opts); },
   render() { render(); },
   modal(html) { $('modal').innerHTML = html; },
+  reunionCorps, enregistrerCompteRendu,
+  async upload(file) {
+    const p = P.find(x => x.id === dashId);
+    if (!p) return null;
+    if (!fileKind(file.name, file.type)) { toast('Choisissez une image (PNG ou JPEG).'); return null; }
+    if (file.size > 20 * 1024 * 1024) { toast(file.name + ' dépasse 20 Mo.'); return null; }
+    const n = await store.upload(p.id, file);
+    const curp = P.find(x => x.id === p.id);
+    if (curp) { curp.rev = n.rev; if (n.pj) curp.pj = n.pj; }
+    return (n.pj || []).slice(-1)[0] || null;
+  },
   colors: () => COLS,
   removeProject() { if (dashId && ME.role === 'admin') removeProject(dashId); },
   pjHtml

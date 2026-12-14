@@ -235,7 +235,8 @@ function cleanProject(b, u, prev) {
     })),
     reunions: (Array.isArray(b.reunions) ? b.reunions : []).slice(0, 300).map(r => ({
       id: str(r.id, 40) || uid(), d: isDate(r.d) ? r.d : '', titre: str(r.titre, 200), part: str(r.part, 500),
-      notes: str(r.notes, 20000), resume: str(r.resume, 5000)
+      notes: str(r.notes, 20000), resume: str(r.resume, 5000),
+      captures: (Array.isArray(r.captures) ? r.captures : []).slice(0, 20).map(c => ({ id: str(c.id, 40), n: str(c.n, 180) })).filter(c => c.id)
     })),
     pj: prev ? prev.pj || [] : []
   };

@@ -21,6 +21,8 @@
   let focusQ = false;
   let qPos = 0;
   let lastPid = null;
+  let crCaps = [];
+  let crBrouillon = null;
 
   function esc(v) { return UI().esc(v); }
   function pid() { const p = UI().project(); return p ? p.id : ''; }
@@ -42,6 +44,8 @@
     noteId = null;
     renId = null;
     ask = null;
+    crCaps = [];
+    crBrouillon = null;
   }
 
   function materialize(p) {
@@ -363,10 +367,33 @@
     return (rows || '<p class="empty">Aucune étape.</p>') + `<div class="add"><input id="et-new" type="text" placeholder="Nouvelle étape" aria-label="Nouvelle étape"><input id="et-date" type="date" value="${esc(S.addDays(ui.today(), 14))}" aria-label="Date de l'étape"><button type="button" class="btn" data-d="et-add">Ajouter</button></div>`;
   }
 
+  function lireBrouillon() {
+    const ti = document.getElementById('cr-ti');
+    if (!ti) return;
+    crBrouillon = {
+      titre: ti.value,
+      date: (document.getElementById('cr-da') || {}).value || '',
+      part: (document.getElementById('cr-pa') || {}).value || '',
+      notes: (document.getElementById('cr-no') || {}).value || ''
+    };
+  }
   function reunions(p) {
     const ui = UI();
-    const rows = (p.reunions || []).slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map(r => `<div class="meet"><header><span>${esc(r.titre)}</span><span class="np">${r.d ? esc(ui.fdl(r.d, { day: 'numeric', month: 'long', year: 'numeric' })) : ''} · ${esc(r.part || '')}</span></header>${r.resume ? `<div class="res"><b>RÉSUMÉ</b><pre>${esc(r.resume)}</pre></div>` : ''}</div>`).join('');
-    return (rows || '<p class="empty">Aucune réunion enregistrée.</p>') + `<button type="button" class="btn sm" data-d="fiche">Rédiger un compte rendu dans la fiche</button>`;
+    const me = ui.me() || {};
+    const brouillon = crBrouillon || { titre: 'Compte-rendu', date: ui.today(), part: me.name || '', notes: '' };
+    const rows = (p.reunions || []).slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map(r => `<div class="meet"><header><span>${esc(r.titre)}</span><span class="np">${r.d ? esc(ui.fdl(r.d, { day: 'numeric', month: 'long', year: 'numeric' })) : ''} · ${esc(r.part || '')}</span></header>${ui.reunionCorps(r, p.id)}</div>`).join('');
+    const pret = crCaps.length ? `<p class="note">${crCaps.length} capture(s) prête(s) : ${crCaps.map(c => esc(c.n)).join(', ')}</p>` : '';
+    const form = me.role === 'invite' ? '' : `<form class="meet" id="cr-form">
+      <h3 style="font-size:18px;margin:0">Ajouter des captures</h3>
+      <div class="two"><div><label class="f" for="cr-ti">Titre</label><input id="cr-ti" type="text" value="${esc(brouillon.titre)}"></div><div><label class="f" for="cr-da">Date</label><input id="cr-da" type="date" value="${esc(brouillon.date)}"></div><div><label class="f" for="cr-pa">Participants</label><input id="cr-pa" type="text" value="${esc(brouillon.part)}"></div></div>
+      <label class="drop" for="cr-fi">Captures d'écran du compte-rendu, PNG ou JPEG<input id="cr-fi" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
+      ${pret}
+      <label class="f" for="cr-no">Texte du compte-rendu. Une ligne « Décision : … ». Une ligne « Action Prénom : … », avec une date, devient une tâche.</label>
+      <textarea id="cr-no">${esc(brouillon.notes)}</textarea>
+      <button type="button" class="btn mar" data-d="cr-save">Enregistrer la synthèse et les tâches</button>
+      <p class="note">Les captures restent sur la réunion. Le site ne lit pas le texte d'une image : collez le compte-rendu ici, ou envoyez les captures dans la conversation pour que la synthèse et les tâches soient rédigées.</p>
+    </form>`;
+    return (rows || '<p class="empty">Aucune réunion enregistrée.</p>') + form;
   }
 
   function texte(b) {
@@ -466,6 +493,15 @@
     if (!p) return true;
     const view = viewOf(p);
     if (d === 'fiche') { ui.openFiche(); return true; }
+    if (d === 'cr-save') {
+      lireBrouillon();
+      const b = crBrouillon || {};
+      const captures = crCaps.slice();
+      crCaps = [];
+      crBrouillon = null;
+      ui.enregistrerCompteRendu(p.id, { titre: b.titre, date: b.date || ui.today(), part: b.part, notes: b.notes, captures });
+      return true;
+    }
     if (d === 'custom') { custom = !custom; ui.render(); return true; }
     if (d === 'couleur') { ui.upd(pr => { pr.couleur = (+id) % 12; }); return true; }
     if (d === 'del-projet') { askDel = true; ui.render(); return true; }
@@ -590,6 +626,19 @@
     const p = ui.project();
     if (!p || !t) return false;
     const D = Dem();
+    if (t.id === 'cr-fi') {
+      const files = [...t.files];
+      t.value = '';
+      lireBrouillon();
+      (async () => {
+        for (const f of files) {
+          const meta = await ui.upload(f);
+          if (meta) crCaps.push({ id: meta.id, n: meta.n });
+        }
+        ui.render();
+      })();
+      return true;
+    }
     if (t.id === 'db-ti') { ui.upd(pr => { pr.titre = t.value.trim() || 'Sans titre'; }); return true; }
     if (t.id === 'db-desc') { ui.upd(pr => { pr.desc = t.value; }); return true; }
     if (t.id === 'db-resp') { ui.upd(pr => { pr.resp = t.value.trim(); }); return true; }

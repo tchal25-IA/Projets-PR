@@ -109,5 +109,19 @@ assert.equal(S.implique({ resp: 'Tolga', membres: ['Thibaud'] }, 'Thibaud'), tru
 assert.equal(S.implique({ resp: 'Tolga', membres: ['Médard'] }, 'Thibaud'), false);
 assert.equal(S.implique({ resp: 'Benjamin', membres: ['Dorian'] }, 'Tolga'), false);
 assert.equal(S.implique({ resp: 'Thibaud Martin', membres: [] }, 'thibaud'), true);
+const cr = S.compteRendu('Bonjour.\n\nRéussites : le test est concluant.\n\nDécision : reporter la suite.\nAction Thibaud : finir le Démarachatron, d’ici le 15 janvier 2027. En cours.\nAction Thibaud : partager l’outil. Fait.\nAction Thibaud : alerte à mettre en place. Échéance à fixer.');
+assert.deepEqual(cr.decisions, ['reporter la suite']);
+assert.equal(cr.actions.length, 3);
+assert.ok(cr.lignes.some(l => l.includes('Réussites')));
+assert.ok(!cr.lignes.some(l => /^Décision/.test(l)));
+const synthese = S.summarize('Décision : reporter.\nAction Thibaud : finir, d’ici le 15 janvier 2027.');
+assert.match(synthese, /Décisions\n• reporter/);
+assert.match(synthese, /Actions\n• Thibaud : finir/);
+const taches = S.tachesDeCompteRendu(cr.lignes.concat(cr.decisions.map(d => 'Décision : ' + d), cr.actions.map(a => 'Action ' + a)).join('\n'), '2026-12-10');
+assert.equal(taches[0].d, '2027-01-15');
+assert.equal(taches[0].ok, false);
+assert.equal(taches[1].ok, true);
+assert.equal(taches[1].d, '2026-12-10');
+assert.equal(taches.length, 2);
 
 console.log('demarches.test.js : ok');

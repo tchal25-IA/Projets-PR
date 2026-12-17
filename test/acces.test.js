@@ -166,6 +166,107 @@ async function enter(pathname) {
     assert.deepEqual(savedBody.project.services, ['planification', 'autre']);
     assert.equal(savedBody.project.serviceAutre, 'Cabinet voisin');
 
+    const jour = (await (await fetch(base + '/api/me', { headers: { cookie } })).json()).today;
+    const plus = n => {
+      const [y, m, d] = jour.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+    };
+    savedBody.project.etapes = [
+      { t: 'Relancer le dossier', d: plus(-10), ok: false },
+      { t: 'Echeance proche', d: plus(3), ok: false },
+      { t: 'Deja faite', d: plus(-2), ok: true, doneAt: plus(-1) },
+      { t: 'Plus loin', d: plus(40), ok: false }
+    ];
+    savedBody.project.reunions = [
+      { d: plus(-7), titre: 'Point Tolga', notes: 'NOTES-SENSIBLES-XYZ', resume: 'Décision : continuer.\nligne cachee', part: 'Tolga' },
+      { d: plus(-40), titre: 'Reunion ancienne', notes: 'VIEILLE-NOTE', resume: 'ancien extrait' }
+    ];
+    savedBody.project.acces = [createdBody.user.id];
+    savedBody.project.desc = 'DESCRIPTION-SENSIBLE';
+    const secretSave = await fetch(base + '/api/projects/' + savedBody.project.id, {
+      method: 'PUT',
+      headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: JSON.stringify(savedBody.project)
+    });
+    assert.equal(secretSave.status, 200);
+
+    assert.equal((await fetch(base + '/api/synthese')).status, 401);
+    assert.equal(await (await fetch(base + '/api/synthese')).text(), 'Clé refusée');
+    const guestCle = await fetch(base + '/api/synthese/cle', {
+      method: 'POST',
+      headers: { cookie: fresh, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: '{}'
+    });
+    assert.equal(guestCle.status, 403);
+    const sansEntete = await fetch(base + '/api/synthese/cle', { method: 'POST', headers: { cookie } });
+    assert.equal(sansEntete.status, 403);
+
+    const cree = await fetch(base + '/api/synthese/cle', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: '{}'
+    });
+    const creeBody = await cree.json();
+    assert.equal(cree.status, 200);
+    assert.ok(creeBody.url.includes('/api/synthese?cle='));
+    const etat = await (await fetch(base + '/api/synthese/cle', { headers: { cookie } })).json();
+    assert.equal(etat.active, true);
+    assert.equal(etat.url, undefined);
+    assert.equal(etat.cle, undefined);
+    const cle = new URL(creeBody.url).searchParams.get('cle');
+    assert.ok(cle && cle.length >= 32);
+
+    const mauvaise = await fetch(base + '/api/synthese?cle=' + 'a'.repeat(40));
+    assert.equal(mauvaise.status, 401);
+    assert.equal((await fetch(base + '/api/projects?cle=' + encodeURIComponent(cle))).status, 401);
+    assert.equal((await fetch(base + '/api/files/abc?cle=' + encodeURIComponent(cle))).status, 401);
+
+    const pub = await fetch(base + '/api/synthese?format=json&cle=' + encodeURIComponent(cle));
+    assert.equal(pub.status, 200);
+    assert.match(pub.headers.get('content-type'), /json/);
+    const lecture = await pub.json();
+    assert.ok(lecture.retards.some(e => e.tache === 'Relancer le dossier' && e.responsable === 'Thibaud'));
+    assert.ok(lecture.echeances7j.some(e => e.tache === 'Echeance proche'));
+    assert.ok(lecture.tachesOuvertes.some(e => e.tache === 'Plus loin'));
+    assert.equal(lecture.tachesOuvertes.some(e => e.tache === 'Deja faite'), false);
+    assert.ok(lecture.reunions.some(r => r.titre === 'Point Tolga' && r.extrait === 'Décision : continuer.'));
+    assert.equal(lecture.reunions.some(r => r.titre === 'Reunion ancienne'), false);
+    const brut = JSON.stringify(lecture);
+    assert.equal(brut.includes('NOTES-SENSIBLES-XYZ'), false);
+    assert.equal(brut.includes('ligne cachee'), false);
+    assert.equal(brut.includes('DESCRIPTION-SENSIBLE'), false);
+    assert.equal(brut.includes('VIEILLE-NOTE'), false);
+    assert.equal(brut.includes(createdBody.user.id), false);
+    assert.equal(brut.includes(cle), false);
+    assert.equal(brut.includes('TEST-CODE'), false);
+
+    const page = await fetch(base + '/api/synthese?cle=' + encodeURIComponent(cle), { headers: { Accept: 'text/html' } });
+    assert.match(page.headers.get('content-type'), /html/);
+    const html = await page.text();
+    assert.match(html, /Relancer le dossier/);
+    assert.equal(html.includes('NOTES-SENSIBLES-XYZ'), false);
+    assert.equal(html.includes(cle), false);
+    const texte = await (await fetch(base + '/api/synthese?format=texte&cle=' + encodeURIComponent(cle))).text();
+    assert.match(texte, /^Synthèse des projets/);
+    assert.equal(texte.includes('NOTES-SENSIBLES-XYZ'), false);
+
+    const renouvellee = await fetch(base + '/api/synthese/cle', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json', 'X-Suivi': '1' },
+      body: '{}'
+    });
+    const nouveau = new URL((await renouvellee.json()).url).searchParams.get('cle');
+    assert.equal((await fetch(base + '/api/synthese?cle=' + encodeURIComponent(cle))).status, 401);
+    assert.equal((await fetch(base + '/api/synthese?format=texte&cle=' + encodeURIComponent(nouveau))).status, 200);
+    const off = await fetch(base + '/api/synthese/cle', { method: 'DELETE', headers: { cookie, 'X-Suivi': '1' } });
+    assert.equal(off.status, 200);
+    assert.equal((await fetch(base + '/api/synthese?cle=' + encodeURIComponent(nouveau))).status, 401);
+    const apres = await (await fetch(base + '/api/synthese/cle', { headers: { cookie } })).json();
+    assert.equal(apres.active, false);
+    const journalCle = await (await fetch(base + '/api/journal', { headers: { cookie } })).json();
+    assert.equal(JSON.stringify(journalCle).includes(nouveau), false);
+    assert.equal(JSON.stringify(journalCle).includes(cle), false);
+
     const exited = new Promise(resolve => child.once('exit', resolve));
     child.kill();
     await exited;

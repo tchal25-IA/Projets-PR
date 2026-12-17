@@ -124,4 +124,40 @@ assert.equal(taches[1].ok, true);
 assert.equal(taches[1].d, '2026-12-10');
 assert.equal(taches.length, 2);
 
+const lu = S.syntheseLecture([{
+  titre: 'OCR',
+  resp: 'Thibaud',
+  desc: 'DESCRIPTION-SENSIBLE',
+  acces: ['secret-id'],
+  pj: [{ n: 'bulletin.pdf' }],
+  etapes: [
+    { t: 'Relancer', d: '2026-12-01', ok: false },
+    { t: 'Point proche', d: '2026-12-12', ok: false },
+    { t: 'Déjà fait', d: '2026-12-02', ok: true },
+    { t: 'Plus loin', d: '2027-03-01', ok: false }
+  ],
+  reunions: [
+    { d: '2026-12-10', titre: 'Point Tolga', notes: 'NOTES-SENSIBLES', resume: 'Décision : reporter.\nligne cachée', part: 'Tolga' },
+    { d: '2026-11-01', titre: 'Vieille', resume: 'ancienne' }
+  ]
+}, { titre: 'Archivé', archive: true, etapes: [{ t: 'Oubli', d: '2026-12-01', ok: false }] }], '2026-12-10');
+assert.ok(lu.retards.some(e => e.tache === 'Relancer' && e.responsable === 'Thibaud'));
+assert.ok(lu.echeances7j.some(e => e.tache === 'Point proche'));
+assert.ok(lu.tachesOuvertes.some(e => e.tache === 'Plus loin'));
+assert.equal(lu.tachesOuvertes.some(e => e.tache === 'Déjà fait' || e.tache === 'Oubli'), false);
+assert.equal(lu.reunions.length, 1);
+assert.equal(lu.reunions[0].extrait, 'Décision : reporter.');
+const brut = JSON.stringify(lu);
+assert.equal(brut.includes('NOTES-SENSIBLES'), false);
+assert.equal(brut.includes('ligne cachée'), false);
+assert.equal(brut.includes('secret-id'), false);
+assert.equal(brut.includes('bulletin'), false);
+assert.equal(brut.includes('DESCRIPTION-SENSIBLE'), false);
+assert.equal(brut.includes('ancienne'), false);
+assert.match(S.lectureTexte(lu), /Relancer/);
+assert.match(S.lectureTexte(lu), /Point Tolga/);
+const classeurLu = S.syntheseLecture([p], today);
+assert.equal(classeurLu.projets[0].cas, '37/84');
+assert.equal(JSON.stringify(classeurLu).includes('Ayants droits'), false);
+
 console.log('demarches.test.js : ok');

@@ -284,6 +284,71 @@ setInterval(async () => {
   finally { briefRunning = false; }
 }, 30000);
 
+/* ---------- Lecture Slack : une clé, seulement la synthèse ---------- */
+function digestCle(raw) { return crypto.createHash('sha256').update(String(raw || '')).digest(); }
+function cleLectureOk(raw) {
+  const row = db.prepare("SELECT v FROM meta WHERE k='synthese_cle'").get();
+  const given = digestCle(String(raw || '').slice(0, 200));
+  let stored = row ? Buffer.from(String(row.v), 'base64url') : digestCle('aucune');
+  if (stored.length !== given.length) stored = digestCle('aucune');
+  const same = crypto.timingSafeEqual(given, stored);
+  return !!(row && raw && String(raw).length >= 20 && String(raw).length <= 200 && same);
+}
+function syntheseAttempt(ip) {
+  const t = syntheseTries.get(ip) || { n: 0, at: Date.now() };
+  if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+  return t;
+}
+function noteSyntheseFail(ip, t) {
+  t.n++; syntheseTries.set(ip, t);
+  if (syntheseTries.size > 2000) syntheseTries.delete(syntheseTries.keys().next().value);
+}
+function nouvelleCleLecture() {
+  const cle = crypto.randomBytes(32).toString('base64url');
+  const at = nowIso();
+  db.prepare("INSERT INTO meta (k,v) VALUES ('synthese_cle',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(digestCle(cle).toString('base64url'));
+  db.prepare("INSERT INTO meta (k,v) VALUES ('synthese_cle_at',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(at);
+  return { cle, at };
+}
+function urlLecture(req, cle) {
+  const configured = String(APP_URL || '').replace(/\/$/, '');
+  let base = configured;
+  if (!base) {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const scheme = proto === 'http' || proto === 'https' ? proto : (req.socket && req.socket.encrypted ? 'https' : 'http');
+    if (host && !/[\s/\\]/.test(host)) base = scheme + '://' + host;
+  }
+  return (base || '') + '/api/synthese?cle=' + cle;
+}
+function pageLecture(texte) {
+  const body = String(texte).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Synthèse des projets</title><style>body{margin:0;background:#F5F7FA;color:#2B2F45;font:16px/1.45 Calibri,"Segoe UI",Arial,sans-serif}main{max-width:42rem;margin:0 auto;padding:28px 18px}h1{font-family:Cambria,Georgia,serif;font-weight:400;color:#242956;font-size:28px;margin:0 0 12px}pre{white-space:pre-wrap;font:inherit;margin:0}</style></head><body><main><h1>Synthèse des projets</h1><pre>${body}</pre></main></body></html>`;
+}
+async function lectureSlack(req, res, url) {
+  const ip = clientIp(req);
+  const t = syntheseAttempt(ip);
+  if (t.n >= 8) return send(res, 429, 'Trop de tentatives, réessayez dans 15 minutes.');
+  const header = String(req.headers.authorization || '');
+  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  const cle = url.searchParams.get('cle') || bearer;
+  if (!cleLectureOk(cle)) {
+    noteSyntheseFail(ip, t);
+    await failWait();
+    return send(res, 401, 'Clé refusée');
+  }
+  syntheseTries.delete(ip);
+  const doc = Suivi.syntheseLecture(db.prepare('SELECT * FROM projects').all().map(parseP), zurichNow().date);
+  const format = url.searchParams.get('format') || '';
+  const accept = String(req.headers.accept || '');
+  if (format === 'json' || (accept.includes('application/json') && !accept.includes('text/html') && format !== 'texte' && format !== 'html')) {
+    return send(res, 200, doc);
+  }
+  const texte = Suivi.lectureTexte(doc);
+  if (format === 'html' || (format !== 'texte' && accept.includes('text/html'))) return html(res, 200, pageLecture(texte));
+  return send(res, 200, texte, { 'Content-Type': 'text/plain; charset=utf-8' });
+}
+
 /* ---------- HTTP ---------- */
 const send = (res, code, body, headers) => {
   const isObj = body !== null && typeof body === 'object' && !Buffer.isBuffer(body);
@@ -310,6 +375,7 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 };
 const loginTries = new Map(); // limite simple des tentatives de connexion par IP
+const syntheseTries = new Map(); // mauvaises clés de lecture, séparées de la connexion
 let globalFails = { n: 0, at: Date.now() };
 function lockedOut() {
   if (Date.now() - globalFails.at > 15 * 60e3) globalFails = { n: 0, at: Date.now() };
@@ -431,6 +497,7 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(f).pipe(res);
     }
     if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true });
+    if (p === '/api/synthese' && req.method === 'GET') return lectureSlack(req, res, url);
 
     if (p === '/api/login' && req.method === 'POST') {
       const ip = clientIp(req);
@@ -530,6 +597,24 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/export.csv') {
       const csv = Suivi.buildCSV(visibleProjects(u), zurichNow().date);
       return send(res, 200, csv, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="suivi-projets-${zurichNow().date}.csv"` });
+    }
+    if (p === '/api/synthese/cle' && req.method === 'GET') {
+      if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
+      const row = db.prepare("SELECT v FROM meta WHERE k='synthese_cle'").get();
+      const at = (db.prepare("SELECT v FROM meta WHERE k='synthese_cle_at'").get() || {}).v || '';
+      return send(res, 200, { active: !!row, since: row ? at : '' });
+    }
+    if (p === '/api/synthese/cle' && req.method === 'POST') {
+      if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
+      const fait = nouvelleCleLecture();
+      log(u.id, 'synthese_cle', 'créée');
+      return send(res, 200, { url: urlLecture(req, fait.cle), since: fait.at });
+    }
+    if (p === '/api/synthese/cle' && req.method === 'DELETE') {
+      if (!admin) return send(res, 403, { error: 'Réservé aux administrateurs' });
+      db.prepare("DELETE FROM meta WHERE k IN ('synthese_cle','synthese_cle_at')").run();
+      log(u.id, 'synthese_cle', 'révoquée');
+      return send(res, 200, { ok: true });
     }
     if (p === '/api/brief' && req.method === 'GET') return send(res, 200, { text: Suivi.buildBrief(visibleProjects(u), zurichNow().date, { url: APP_URL }) });
     if (p === '/api/brief/send' && req.method === 'POST') {

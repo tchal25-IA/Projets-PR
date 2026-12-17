@@ -276,5 +276,61 @@
     return { titre: p.titre || 'Projet', sousTitre: 'Synthèse au ' + fdj(today), blocs };
   }
 
-  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, summarize, compteRendu, tachesDeCompteRendu, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
+  /* Lecture externe (Slack) : seulement l'agrégé. Pas les notes, pièces, liens ni accès. */
+  function court(s, n) {
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    return t.length > n ? t.slice(0, n - 1) + '…' : t;
+  }
+  function syntheseLecture(projects, today) {
+    const L = (projects || []).filter(p => p && !p.archive);
+    const ligne = (p, e) => ({ projet: p.titre || 'Sans titre', tache: e.t || '', echeance: e.d || '', responsable: p.resp || '' });
+    const all = L.flatMap(p => (p.etapes || []).filter(e => e && e.d).map(e => Object.assign(ligne(p, e), { ok: !!e.ok })));
+    const tri = (a, b) => (a.echeance < b.echeance ? -1 : a.echeance > b.echeance ? 1 : 0);
+    const sansOk = e => { const o = Object.assign({}, e); delete o.ok; return o; };
+    const retards = all.filter(e => !e.ok && days(e.echeance, today) < 0).sort(tri).map(sansOk);
+    const echeances7j = all.filter(e => !e.ok && days(e.echeance, today) >= 0 && days(e.echeance, today) <= 7).sort(tri).map(sansOk);
+    const tachesOuvertes = all.filter(e => !e.ok).sort(tri).map(sansOk);
+    const reunions = L.flatMap(p => (p.reunions || []).filter(r => r && r.d && days(r.d, today) >= -14 && days(r.d, today) <= 0).map(r => ({
+      projet: p.titre || 'Sans titre',
+      date: r.d,
+      titre: r.titre || 'Réunion',
+      extrait: court(String(r.resume || '').split('\n')[0], 240)
+    }))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 12);
+    const en = L.filter(p => ['run', 'soon', 'late', 'todo'].includes(status(p, today).key));
+    const projets = en.sort((a, b) => ((a.fin || '9') < (b.fin || '9') ? -1 : 1)).map(p => {
+      const n = nextStep(p);
+      const b = binderStats(p);
+      const row = {
+        titre: p.titre || 'Sans titre',
+        statut: status(p, today).label,
+        avancement: progress(p),
+        responsable: p.resp || '',
+        prochaine: n ? (n.t + ' (' + fd(n.d) + ')') : ''
+      };
+      if (p.fin) row.delaiFinal = p.fin;
+      if (b) row.cas = b.termines + '/' + b.cas;
+      return row;
+    });
+    return {
+      date: today,
+      resume: en.length + ' projet(s) en cours · ' + retards.length + ' étape(s) en retard · ' + echeances7j.length + ' étape(s) dans les 7 jours',
+      projets, retards, echeances7j, tachesOuvertes, reunions
+    };
+  }
+  function lectureTexte(doc) {
+    const d = doc || {};
+    const bloc = (titre, rows, fmt) => [titre].concat(rows && rows.length ? rows.map(fmt) : ['• Rien à signaler.']).concat(['']);
+    return [
+      'Synthèse des projets · Pôle retraite — ' + (d.date ? fdj(d.date) : ''),
+      d.resume || '',
+      ''
+    ].concat(bloc('En retard', d.retards, e => '• ' + e.projet + ' : ' + e.tache + ' (prévu le ' + fd(e.echeance) + (e.responsable ? ', ' + e.responsable : '') + ')'))
+      .concat(bloc('À venir dans les 7 jours', d.echeances7j, e => '• ' + fdj(e.echeance) + ' · ' + e.projet + ' : ' + e.tache + (e.responsable ? ' (' + e.responsable + ')' : '')))
+      .concat(bloc('Tâches ouvertes', d.tachesOuvertes, e => '• ' + e.projet + ' : ' + e.tache + ' (' + fd(e.echeance) + ')'))
+      .concat(bloc('Réunions des 14 derniers jours', d.reunions, r => '• ' + fd(r.date) + ' · ' + r.projet + ' : ' + r.titre + (r.extrait ? ' — ' + r.extrait : '')))
+      .concat(bloc('Projets en cours', d.projets, p => '• ' + p.titre + ' — ' + p.statut + ', ' + p.avancement + ' %' + (p.cas ? ', ' + p.cas + ' cas' : '') + ', prochaine étape : ' + (p.prochaine || 'aucune')))
+      .join('\n').replace(/\n$/, '');
+  }
+
+  return { days, addDays, fd, fdj, progress, nextStep, status, buildBrief, buildProjet, synthesePole, syntheseProjet, syntheseLecture, lectureTexte, summarize, compteRendu, tachesDeCompteRendu, buildCSV, binderStats, SERVICES, serviceLabels, memePersonne, implique };
 });

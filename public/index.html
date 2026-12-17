@@ -390,7 +390,7 @@ const Api = {
   async users() { return (await call('GET', '/api/users')).users; }
 };
 
-let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30';
+let store = Api, ME = null, demo = false, P = [], USERS = [], slackOn = false, briefTime = '07:30', cleUrl = '';
 let view = 'vue', mine = true, svc = '', calM, openId = null, dashId = null, confirmDel = null, synDate = '', previewUrl = '';
 
 async function boot() {
@@ -546,9 +546,32 @@ function brief() {
   <div class="side"><h3>Télécharger la synthèse à date</h3>
   <div><label class="f" for="synDate">Date de la synthèse</label><input type="date" id="synDate" value="${esc(synDate)}"></div>
   <button class="btn mar" id="dlpdf">Télécharger la synthèse (PDF)</button>
-  ${ME.role === 'admin' && !demo ? `<button class="btn or" id="sendNow" ${slackOn ? '' : 'disabled'}>Envoyer le brief du jour sur Slack</button>` : ''}
+  ${ME.role === 'admin' && !demo ? `<button class="btn or" id="sendNow" ${slackOn ? '' : 'disabled'}>Envoyer le brief du jour sur Slack</button>
+  <h3>Lecture pour Slack</h3>
+  <p class="note" id="cleEtat">Chargement…</p>
+  ${cleUrl ? `<div><label class="f" for="cleLien">Adresse à coller dans Slack</label><input type="text" id="cleLien" readonly value="${esc(cleUrl)}"></div><button class="btn sm" type="button" id="cleCopy">Copier l'adresse</button>` : ''}
+  <button class="btn" type="button" id="cleNew" disabled>Créer l'adresse</button>
+  <button class="btn" type="button" id="cleOff" hidden>Révoquer l'adresse</button>
+  <p class="note">Slack lit cette adresse sans lien personnel ni code du service. Elle montre les projets, les retards, les échéances à 7 jours, les tâches ouvertes et les réunions des 14 derniers jours. Elle ne contient pas les notes intégrales, les pièces jointes ni les liens d'accès. Collez-la seulement dans la conversation privée. Une nouvelle adresse retire l'ancienne, et elle n'est réaffichée qu'au moment de sa création.</p>` : ''}
   <p class="note">La date choisie classe les retards, les échéances des 7 jours et les étapes terminées la veille, à partir de l’état enregistré maintenant. Ce n’est pas une photo des jours passés. Chaque projet a aussi son bouton « Synthèse ».</p></div></div>`;
   $('bt').textContent = syntheseAffichee();
+  if (ME.role === 'admin' && !demo) etatCle();
+}
+async function etatCle() {
+  try {
+    const r = await call('GET', '/api/synthese/cle');
+    const el = $('cleEtat');
+    const neuve = $('cleNew');
+    const off = $('cleOff');
+    if (!el) return;
+    el.textContent = r.active ? ('Une adresse est active' + (r.since ? ' depuis le ' + fdl(String(r.since).slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }) : '') + '.') : 'Aucune adresse de lecture.';
+    if (neuve) neuve.textContent = r.active ? 'Renouveler l\'adresse' : 'Créer l\'adresse';
+    if (off) off.hidden = !r.active;
+    if (neuve) neuve.disabled = false;
+  } catch (e) {
+    const el = $('cleEtat');
+    if (el) el.textContent = 'Impossible de lire l\'état de l\'adresse.';
+  }
 }
 function download(name, text, type) {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -668,9 +691,9 @@ function showLien(name, path) {
   $('modal').innerHTML = `<div class="modal" id="mbg"><div class="mbox"><h2 style="font-size:22px">Lien de ${esc(name)}</h2><p class="note">À envoyer en message privé. Ouvrir ce lien connecte la personne.</p><input type="text" id="lienOut" readonly value="${esc(url)}" aria-label="Lien d’accès"><div style="display:flex;gap:8px"><button class="btn mar" type="button" id="copyLien">Copier le lien</button><button class="btn" type="button" id="mclose">Fermer</button></div></div></div>`;
   const el = $('lienOut'); if (el && el.select) el.select();
 }
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast('Lien copié.'); }
-  catch (e) { toast('Sélectionnez le lien et copiez-le.'); }
+async function copyText(text, ok) {
+  try { await navigator.clipboard.writeText(text); toast(ok || 'Lien copié.'); }
+  catch (e) { toast('Sélectionnez le texte et copiez-le.'); }
 }
 async function userAction(id, body) { if (demo) return toast('Mode démonstration : comptes non modifiables.'); try { await call('PUT', '/api/users/' + id, body); toast('Compte mis à jour.'); USERS = await Api.users(); render(); } catch (e) { toast(e.message); } }
 
@@ -842,6 +865,27 @@ app.addEventListener('click', async e => {
   if (id === 'reset') { Demo.reset(); refresh(); }
   if (id === 'dlpdf') saveBlob('synthese-pole-' + (synDate || TODAY) + '.pdf', new Blob([Pdf.bytes(syntheseDoc())], { type: 'application/pdf' }));
   if (id === 'sendNow') { try { await call('POST', '/api/brief/send'); toast('Brief envoyé sur Slack.'); } catch (err) { toast(err.message); } }
+  if (id === 'cleCopy') { const el = $('cleLien'); if (el) await copyText(el.value, 'Adresse copiée.'); return; }
+  if (id === 'cleNew') {
+    if ($('cleOff') && !$('cleOff').hidden && !confirm('L\'adresse actuelle ne fonctionnera plus. Slack devra utiliser la nouvelle.')) return;
+    try {
+      const r = await call('POST', '/api/synthese/cle');
+      cleUrl = r.url || '';
+      render();
+      toast('Adresse créée. Copiez-la maintenant : elle ne sera plus affichée.');
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  if (id === 'cleOff') {
+    if (!confirm('Slack ne pourra plus lire le site avec cette adresse.')) return;
+    try {
+      await call('DELETE', '/api/synthese/cle');
+      cleUrl = '';
+      render();
+      toast('Adresse révoquée.');
+    } catch (err) { toast(err.message); }
+    return;
+  }
   const copy = e.target.closest('[data-copy]');
   if (copy) {
     if (demo) return toast('Mode démonstration : les liens ne connectent pas au serveur.');
